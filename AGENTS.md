@@ -13,18 +13,18 @@
 
 ## Registre des sous-agents prévus
 
-Les agents ci-dessous ne doivent pas être lancés avant le feu vert humain. Cette liste décrit les droits demandés ; elle ne constitue pas une configuration technique de permissions.
+Les agents ci-dessous ne doivent pas être lancés avant le feu vert humain. Les outils listés sont ceux déclarés dans le frontmatter de chaque définition (`.agents/agents/`). Ce registre ne constitue pas une configuration technique de permissions.
 
-| Agent | Outils et droits | Périmètre / livrable |
+| Agent | Outils déclarés | Périmètre / livrable |
 |---|---|---|
-| `po-agent` | Lecture seule (`EnableWriteTools: false`) | Backlog, priorités et questions à trancher ; remet son texte à l’orchestrateur. |
-| `spec-agent` | Lecture seule (`EnableWriteTools: false`) | Scénarios Gherkin valides et invalides ; remet son texte à l’orchestrateur. |
-| `architect-agent` | Lecture seule (`EnableWriteTools: false`) | Choix techniques, modèle de données et contrat d’API ; remet son texte à l’orchestrateur. |
-| `reviewer-agent` | Lecture seule (`EnableWriteTools: false`) | Revue de sécurité, permissions et caisse ; remet son texte à l’orchestrateur. |
-| `ui-ux-agent` | Google Stitch / MCP activé (`EnableMCPTools: true`) ; aucun droit d’écriture dans le dépôt | Maquettes et propositions de contenu pour `context-pack/DESIGN.md` et `context-pack/design/` ; jamais de code. Remet les livrables à l’orchestrateur, qui seul écrit dans `context-pack/`. |
-| `developer-agent` | Écriture contrôlée (`EnableWriteTools: true`) | `backend/`, `frontend/` et leurs tests ; développement en TDD. |
-| `qa-agent` | Écriture contrôlée (`EnableWriteTools: true`) | Tests de bout en bout et rapport QA ; ne corrige pas le code et remet le rapport à l’orchestrateur. |
-| `devops-agent` | Écriture contrôlée (`EnableWriteTools: true`) | CI, Docker et procédure de retour à la version précédente. |
-| `doc-agent` | Écriture contrôlée (`EnableWriteTools: true`) | README et documentation, hors `context-pack/` ; remet toute contribution destinée à `context-pack/` à l’orchestrateur. |
+| [`po-agent`](.agents/agents/po-agent.md) | `view_file`, `grep_search` | Backlog, priorités et questions à trancher ; remet son texte à l’orchestrateur. |
+| [`spec-agent`](.agents/agents/spec-agent.md) | `view_file`, `grep_search` | Scénarios Gherkin valides et invalides ; remet son texte à l’orchestrateur. |
+| [`architect-agent`](.agents/agents/architect-agent.md) | `view_file`, `grep_search` | Choix techniques, modèle de données et contrat d’API ; remet son texte à l’orchestrateur. |
+| [`reviewer-agent`](.agents/agents/reviewer-agent.md) | `view_file`, `grep_search` | Revue de sécurité, permissions et caisse ; ne modifie rien. |
+| [`ui-ux-agent`](.agents/agents/ui-ux-agent.md) | Aucun outil déclaré dans le frontmatter ; la description mentionne Stitch | Maquettes ; ne doit écrire aucun code et remet `DESIGN.md` à l’orchestrateur. |
+| [`developer-agent`](.agents/agents/developer-agent.md) | `view_file`, `grep_search`, `run_command`, `write_to_file`, `replace_file_content` | Développement en TDD dans `backend/`, `frontend/` et leurs tests ; ne fusionne jamais sur `main`. |
+| [`qa-agent`](.agents/agents/qa-agent.md) | `view_file`, `grep_search`, `run_command`, `write_to_file`, `replace_file_content` | Tests de bout en bout et rapport QA ; ne corrige pas le code. |
+| [`devops-agent`](.agents/agents/devops-agent.md) | `view_file`, `grep_search`, `run_command`, `write_to_file`, `replace_file_content` | CI, Docker et procédure de retour à la version précédente ; ne déploie pas en production. |
+| [`doc-agent`](.agents/agents/doc-agent.md) | `view_file`, `grep_search`, `run_command`, `write_to_file`, `replace_file_content` | README et documentation ; ne modifie pas le code. |
 
 Interdictions communes à tous les agents : ne jamais fusionner sur `main`, déployer en production ou écrire un secret dans un fichier. L’orchestrateur est le seul à écrire dans `context-pack/`.
