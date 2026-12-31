@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DahiraStatus {
+  active
+  suspended
+}
+
+enum AccountType {
+  dieuwrigne
+  member
+  super_admin
+}
+
+enum MemberStatus {
+  active
+  disabled
+}
+
+model Dahira {
+  id           String              @id @default(uuid())
+  name         String
+  city         String
+  status       DahiraStatus        @default(active)
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  accounts     Account[]
+  members      Member[]
+  roles        Role[]
+  statusEvents DahiraStatusEvent[]
+
+  @@map("dahiras")
+}
+
+model Account {
+  id                 String              @id @default(uuid())
+  dahiraId           String?             @map("dahira_id")
+  accountType        AccountType         @map("account_type")
+  fullName           String              @map("full_name")
+  phone              String              @unique
+  passwordHash       String              @map("password_hash")
+  mustChangePassword Boolean             @default(false) @map("must_change_password")
+  isActive           Boolean             @default(true) @map("is_active")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  dahira             Dahira?             @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  member             Member?
+  sessions           Session[]
+  statusEvents       DahiraStatusEvent[] @relation("StatusEventActor")
+  roleAssignments    RoleAssignment[]    @relation("RoleAssignmentActor")
+
+  @@index([dahiraId])
+  @@map("accounts")
+}
+
+model Member {
+  id              String           @id @default(uuid())
+  dahiraId        String           @map("dahira_id")
+  accountId       String           @unique @map("account_id")
+  memberNumber    String           @map("member_number")
+  joinedAt        DateTime         @default(now()) @map("joined_at")
+  status          MemberStatus     @default(active)
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  dahira          Dahira           @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  account         Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  roleAssignments RoleAssignment[]
+
+  @@unique([dahiraId, memberNumber])
+  @@index([dahiraId, status])
+  @@map("members")
+}
+
+model Role {
+  id              String           @id @default(uuid())
+  dahiraId        String           @map("dahira_id")
+  code            String?
+  name            String
+  isSystem        Boolean          @default(false) @map("is_system")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  dahira          Dahira           @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  permissions     RolePermission[]
+  roleAssignments RoleAssignment[]
+
+  @@unique([dahiraId, name])
+  @@index([dahiraId])
+  @@map("roles")
+}
+
+model Permission {
+  id              String           @id
+  label           String
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id")
+  permissionId String     @map("permission_id")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model RoleAssignment {
+  roleId              String   @map("role_id")
+  memberId            String   @map("member_id")
+  assignedByAccountId String   @map("assigned_by_account_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+  role                Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  member              Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  assignedBy          Account  @relation("RoleAssignmentActor", fields: [assignedByAccountId], references: [id])
+
+  @@id([roleId, memberId])
+  @@index([memberId])
+  @@map("role_assignments")
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  accountId String    @map("account_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  account   Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("sessions")
+}
+
+model DahiraStatusEvent {
+  id             String       @id @default(uuid())
+  dahiraId       String       @map("dahira_id")
+  previousStatus DahiraStatus @map("previous_status")
+  newStatus      DahiraStatus @map("new_status")
+  actorAccountId String       @map("actor_account_id")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  dahira         Dahira       @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  actor          Account      @relation("StatusEventActor", fields: [actorAccountId], references: [id])
+
+  @@index([dahiraId, createdAt])
+  @@map("dahira_status_events")
+}
+
+model RegistrationRateRecord {
+  id        String   @id @default(uuid())
+  ipKey     String   @map("ip_key")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ipKey, createdAt])
+  @@map("registration_rate_records")
+}
+
+model LoginAttempt {
+  id       String   @id @default(uuid())
+  phone    String
+  failedAt DateTime @default(now()) @map("failed_at")
+
+  @@index([phone, failedAt])
+  @@map("login_attempts")
+}
+
+model LoginBlock {
+  phone        String   @id
+  blockedUntil DateTime @map("blocked_until")
+
+  @@map("login_blocks")
+}
