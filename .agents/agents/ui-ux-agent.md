@@ -3,7 +3,7 @@ name: ui-ux-agent
 description: Maquettes avec Stitch
 tools:
   - read_file
-  - stitch/*
+  - call_mcp_tool
 mainAgent: false
 model: inherit
 ---

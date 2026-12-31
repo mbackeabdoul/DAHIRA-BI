@@ -28,7 +28,7 @@ Les agents ci-dessous ne doivent pas être lancés avant le feu vert humain. Les
 | [`spec-agent`](.agents/agents/spec-agent.md) | `read_file` | Scénarios Gherkin valides et invalides ; remet son texte à l’orchestrateur. |
 | [`architect-agent`](.agents/agents/architect-agent.md) | `read_file` | Choix techniques, modèle de données et contrat d’API ; remet son texte à l’orchestrateur. |
 | [`reviewer-agent`](.agents/agents/reviewer-agent.md) | `read_file` | Revue de sécurité, permissions et caisse ; ne modifie rien. |
-| [`ui-ux-agent`](.agents/agents/ui-ux-agent.md) | `read_file`, `stitch/*` (MCP à configurer dans `mcp_config.json` pour Antigravity) | Maquettes ; ne doit écrire aucun code et remet `DESIGN.md` à l’orchestrateur. |
+| [`ui-ux-agent`](.agents/agents/ui-ux-agent.md) | `read_file`, `call_mcp_tool` (MCP Stitch dans `mcp_config.json`) | Maquettes ; ne doit écrire aucun code et remet `DESIGN.md` à l’orchestrateur. |
 | [`developer-agent`](.agents/agents/developer-agent.md) | `read_file`, `write_file`, `edit_file`, `run_command` | Développement en TDD dans `backend/`, `frontend/` et leurs tests ; ne fusionne jamais sur `main`. |
 | [`qa-agent`](.agents/agents/qa-agent.md) | `read_file`, `write_file`, `edit_file`, `run_command` | Tests de bout en bout et rapport QA ; ne corrige pas le code. |
 | [`devops-agent`](.agents/agents/devops-agent.md) | `read_file`, `write_file`, `edit_file`, `run_command` | CI, Docker et procédure de retour à la version précédente ; ne déploie pas en production. |

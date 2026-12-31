@@ -1,4 +1,4 @@
-# Plateforme de gestion de dahira mouride
+# Dahira-Bi — Plateforme de gestion de dahira mouride
 
 ## 1. Résumé
 
@@ -72,46 +72,52 @@ Critères : numéro unique sur toute la plateforme ; après l'inscription, la da
 | US-15 | M | Télécharger et imprimer sa carte | P2 |
 
 Critères : la fiche d’un membre comprend son nom complet, son téléphone, son numéro de membre et sa date d’adhésion (la photo de membre et le logo de la dahira sont reportés à un lot ultérieur) ; l’aperçu d’import signale les lignes invalides et les doublons ; en v1, un membre peut être désactivé et réactivé mais jamais supprimé ; le Dieuwrigne est lui-même un membre de sa dahira et ne peut pas être désactivé ; tout membre peut changer volontairement son mot de passe depuis son espace personnel (US-14) en plus du changement obligatoire à la première connexion (US-04) ; la carte est au format carte bancaire avec nom de la dahira, nom, numéro de membre et date d’adhésion.
-### 6.3 Sass mensuel
+### 6.3 Cotisations régulières (hebdomadaires, mensuelles ou annuelles)
+
+La cotisation est une contribution **constante et régulière** définie par la dahira selon la périodicité qu’elle choisit (**semaine, mois ou année**).
 
 | ID | Qui | Besoin | Priorité |
 | --- | --- | --- | --- |
-| US-16 | D | Configurer le montant | P1 |
+| US-16 | D | Configurer la périodicité (hebdomadaire, mensuelle ou annuelle) et le montant de la cotisation | P1 |
 | US-17 | D | Définir la date limite | P1 |
 | US-18 | D | Définir le délai avant passage « en retard de cotisation » | P2 |
-| US-19 | D | Enregistrer un paiement | P1 |
+| US-19 | D | Enregistrer un paiement de cotisation | P1 |
 | US-20 | D | Enregistrer un paiement partiel | P1 |
 | US-21 | D | Enregistrer un paiement en avance | P2 |
 | US-22 | D | Exonérer un membre | P2 |
 | US-23 | D | Voir les membres à jour et en retard | P1 |
-| US-24 | M | Voir son historique | P1 |
-| US-25 | M | Voir son statut | P1 |
+| US-24 | M | Voir son historique de cotisations | P1 |
+| US-25 | M | Voir son statut de cotisation | P1 |
 
-### 6.4 Sass événementiel
+### 6.4 Sass (engagements obligatoires)
 
-| ID | Qui | Besoin | Priorité |
-| --- | --- | --- | --- |
-| US-26 | D | Créer une collecte | P2 |
-| US-27 | D | Définir montant, date limite et caractère obligatoire | P2 |
-| US-28 | D | Lier la collecte à un événement | P2 |
-| US-29 | D | Enregistrer les paiements | P2 |
-| US-30 | D | Voir la progression | P2 |
-| US-31 | D | Clôturer la collecte | P2 |
-| US-32 | M | Voir les collectes en cours | P2 |
-| US-33 | M | Voir son statut pour chaque collecte | P2 |
-
-Critères : l’objectif d’une collecte est défini à sa création ; une collecte clôturée n’accepte plus de paiement.
-### 6.5 Diayante
+Le **Sass** est une somme **obligatoire** (souvent liée à un événement) que le Dieuwrigne assigne à **tous les membres ou à certains membres**, avec un montant **identique ou personnalisé par membre** ; un membre peut aussi se fixer lui-même son propre Sass.
 
 | ID | Qui | Besoin | Priorité |
 | --- | --- | --- | --- |
-| US-34 | M | Faire un don de montant libre | P2 |
-| US-35 | M | Dédier son don à un événement ou une cause | P3 |
-| US-36 | M | Voir l’historique de ses dons | P2 |
-| US-37 | D | Voir tous les dons en caisse | P2 |
-| US-38 | D | Distinguer les dons des autres entrées | P1 |
+| US-26 | D | Créer un Sass (pour tous ou une sélection de membres) | P2 |
+| US-27 | D | Définir le montant (identique ou personnalisé par membre), la date limite et le caractère obligatoire | P2 |
+| US-28 | D | Lier le Sass à un événement | P2 |
+| US-29 | D | Enregistrer les paiements d’un Sass | P2 |
+| US-30 | D | Voir la progression du Sass | P2 |
+| US-31 | D | Clôturer un Sass | P2 |
+| US-32 | M | Voir ses Sass en cours (et se fixer un Sass si souhaité) | P2 |
+| US-33 | M | Voir son statut pour chaque Sass | P2 |
 
-Critères : sans paiement en ligne, le membre déclare son don ; il n’entre en caisse qu’après confirmation de réception par le trésorier.
+Critères : l’objectif d’un Sass est défini à sa création ; un Sass clôturé n’accepte plus de paiement.
+### 6.5 Diayante (dons volontaires sur campagnes)
+
+Le **Diayante** est un don **volontaire et libre**, décidé par le membre selon son gré (jamais forcé), par exemple lors d’une campagne lancée par la dahira (Ziar, achat de matériel, cause précise).
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-34 | M | Déclarer un Diayante de montant libre selon son gré | P2 |
+| US-35 | M | Dédier son Diayante à une campagne, un événement ou une cause | P3 |
+| US-36 | M | Voir l’historique de ses Diayante | P2 |
+| US-37 | D | Lancer des campagnes Diayante et voir tous les dons en caisse | P2 |
+| US-38 | D | Distinguer les Diayante des cotisations et des Sass | P1 |
+
+Critères : sans paiement en ligne, le membre déclare son Diayante ; il n’entre en caisse qu’après confirmation de réception par le trésorier.
 ### 6.6 Caisse
 
 | ID | Qui | Besoin | Priorité |
@@ -187,8 +193,11 @@ L’export ne contient jamais les mots de passe. L’import est réservé au Die
 | Sauvegarde | Sauvegarde quotidienne de la base et test de restauration avant le lancement |
 | Accessibilité | Textes lisibles, gros boutons, libellés simples |
 
-## 9. Identité visuelle
-Vert foncé en couleur principale, doré en couleur secondaire, fond blanc cassé. Style épuré et moderne, avec des motifs géométriques islamiques discrets.
+## 9. Identité visuelle — Dahira-Bi
+- **Nom officiel :** **Dahira-Bi** (`Dahira` en vert émeraude profond, `-Bi` en doré sobre).
+- **Logo :** étoile géométrique à 8 branches (Rub el Hizb) encadrant un livre ouvert et un point doré ([logo-dahira-bi.png](./design/logo-dahira-bi.png)).
+- **Couleurs :** vert émeraude profond (`#14532D`) en couleur principale, doré sobre (`#C9A227`) en accent secondaire, fond blanc cassé chaud (`#FAF8F3`), cartes blanc pur (`#FFFFFF`) à bordure sable (`#E5E2D9`). États : succès `#15803D`, alerte/partiel `#B45309`, erreur/suspendu `#B91C1C`.
+- **Typographie :** `Manrope` (titres & logotype) et `Inter` (corps et formulaires). Style épuré et moderne, avec des motifs géométriques islamiques discrets.
 ## 10. Architecture technique
 
 | Élément | Choix proposé |
