@@ -68,6 +68,13 @@ function getPrisma() {
 export async function resetTestDatabase(): Promise<void> {
   const prisma = getPrisma();
   await prisma.$transaction([
+    prisma.sassPaymentAllocation.deleteMany(),
+    prisma.sassPayment.deleteMany(),
+    prisma.sassExemption.deleteMany(),
+    prisma.cashEntry.deleteMany({ where: { reversalOfEntryId: { not: null } } }),
+    prisma.cashEntry.deleteMany(),
+    prisma.sassMonthlyRate.deleteMany(),
+    prisma.sassConfig.deleteMany(),
     prisma.roleAssignment.deleteMany(),
     prisma.rolePermission.deleteMany(),
     prisma.role.deleteMany(),
@@ -80,6 +87,34 @@ export async function resetTestDatabase(): Promise<void> {
     prisma.loginAttempt.deleteMany(),
     prisma.loginBlock.deleteMany(),
   ]);
+}
+
+export async function backdateSassConfig(
+  dahiraId: string,
+  fromMonth: string,
+  targetMonth: string,
+): Promise<void> {
+  const prisma = getPrisma();
+  await prisma.$transaction([
+    prisma.sassConfig.update({
+      where: { dahiraId },
+      data: { firstConfiguredMonth: targetMonth },
+    }),
+    prisma.sassMonthlyRate.updateMany({
+      where: { dahiraId, effectiveFromMonth: fromMonth },
+      data: { effectiveFromMonth: targetMonth },
+    }),
+  ]);
+}
+
+export async function countMembersByDahira(dahiraId: string): Promise<number> {
+  const prisma = getPrisma();
+  return prisma.member.count({ where: { dahiraId } });
+}
+
+export async function getCashEntryById(entryId: string) {
+  const prisma = getPrisma();
+  return prisma.cashEntry.findUnique({ where: { id: entryId } });
 }
 
 export async function getDahiraStatusEvents(dahiraId: string) {
