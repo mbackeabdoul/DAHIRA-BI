@@ -1,0 +1,158 @@
+import type { ReactNode } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Building2, LogOut, Shield, User, Users } from 'lucide-react';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: typeof Users;
+}
+
+interface AppShellProps {
+  mode: 'dahira' | 'super_admin';
+  title: string;
+  subtitle?: string;
+  userName: string;
+  userBadge: string;
+  canManageMembers?: boolean;
+  isDieuwrigne?: boolean;
+  onLogout: () => void;
+  children: ReactNode;
+}
+
+export function AppShell({
+  mode,
+  title,
+  subtitle,
+  userName,
+  userBadge,
+  canManageMembers = false,
+  isDieuwrigne = false,
+  onLogout,
+  children,
+}: AppShellProps) {
+  const location = useLocation();
+
+  const navItems: NavItem[] =
+    mode === 'super_admin'
+      ? [
+          { to: '/super-admin', label: 'Dahiras', icon: Building2 },
+          { to: '/super-admin/profile', label: 'Mon profil', icon: User },
+        ]
+      : [
+          ...(canManageMembers ? [{ to: '/members', label: 'Membres', icon: Users }] : []),
+          ...(isDieuwrigne ? [{ to: '/roles', label: 'Rôles', icon: Shield }] : []),
+          { to: '/my-space', label: 'Mon espace', icon: User },
+        ];
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F3] flex flex-col md:flex-row">
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:flex md:w-64 md:flex-col bg-[#14532D] text-white shrink-0 islamic-pattern">
+        <div className="px-5 py-5 border-b border-white/10 flex items-center gap-3">
+          <img
+            src="/logo-dahira-bi.png"
+            alt="Dahira-Bi"
+            className="w-10 h-10 rounded-lg bg-[#FAF8F3] p-0.5 object-contain"
+          />
+          <div className="min-w-0">
+            <p className="font-display font-bold text-lg leading-tight">
+              <span>Dahira</span>
+              <span className="text-[#C9A227]">-Bi</span>
+            </p>
+            {subtitle && <p className="text-xs text-white/75 truncate mt-0.5">{subtitle}</p>}
+          </div>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Navigation principale">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = location.pathname === item.to;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  active
+                    ? 'bg-white/15 text-white border-l-4 border-[#C9A227]'
+                    : 'text-white/80 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-white/10">
+          <button
+            type="button"
+            onClick={onLogout}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-white/85 hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Déconnexion</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Desktop Top Navbar / Mobile Header */}
+        <header className="bg-[#14532D] md:bg-white text-white md:text-[#181D16] border-b border-[#E5E2D9] px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="font-display text-lg md:text-xl font-bold truncate">{title}</h1>
+            {subtitle && (
+              <p className="text-xs text-white/80 md:text-[#404A3B] truncate md:hidden">
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right hidden sm:block">
+              <p className="text-sm font-semibold leading-tight">{userName}</p>
+              <p className="text-xs text-white/80 md:text-[#404A3B]">{userBadge}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 text-xs font-semibold text-white cursor-pointer"
+              aria-label="Se déconnecter"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Quitter</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 md:p-8 pb-24 md:pb-8 max-w-6xl w-full mx-auto">
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile Fixed Bottom Navigation Bar */}
+      <nav
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E5E2D9] px-2 py-2 flex items-center justify-around shadow-[0_-4px_16px_rgba(20,83,45,0.08)]"
+        aria-label="Navigation mobile"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = location.pathname === item.to;
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-xs font-semibold ${
+                active ? 'text-[#14532D]' : 'text-[#707A6A]'
+              }`}
+            >
+              <Icon className={`w-5 h-5 ${active ? 'text-[#14532D]' : 'text-[#707A6A]'}`} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

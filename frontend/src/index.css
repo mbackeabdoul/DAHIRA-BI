@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-green: #14532D;
+  --color-brand-green-dark: #0F3E21;
+  --color-brand-gold: #C9A227;
+  --color-brand-cream: #FAF8F3;
+  --color-brand-border: #E5E2D9;
+  --font-display: "Manrope", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-brand-cream);
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
+
+.islamic-pattern {
+  background-image: radial-gradient(rgba(201, 162, 39, 0.16) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: 0 0, 10px 10px;
+}

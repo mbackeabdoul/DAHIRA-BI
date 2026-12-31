@@ -1,0 +1,112 @@
+import type { NextFunction, Request, Response } from 'express';
+import {
+  assertAccountCanAccessDahiraRoute,
+  assertSuperAdminAccess,
+  DomainError,
+} from '../domain/access-control.js';
+import type { AuthService } from '../modules/auth/auth.service.js';
+import type { AuthenticatedContext } from '../modules/auth/auth.repository.js';
+import { SESSION_COOKIE_NAME } from '../infrastructure/session-cookie.js';
+import { logger } from '../infrastructure/logger.js';
+
+declare global {
+  namespace Express {
+    interface Request {
+      auth?: AuthenticatedContext;
+    }
+  }
+}
+
+export function createRequireAuth(authService: AuthService) {
+  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const token = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+      const ctx = await authService.resolveSession(token);
+      if (!ctx) {
+        throw new DomainError(401, 'UNAUTHORIZED', 'Authentification requise.');
+      }
+      req.auth = ctx;
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+export function requireDahiraAccess(options: { allowWhenPasswordChangeRequired?: boolean } = {}) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    try {
+      if (!req.auth) {
+        throw new DomainError(401, 'UNAUTHORIZED', 'Authentification requise.');
+      }
+      assertAccountCanAccessDahiraRoute(
+        {
+          accountType: req.auth.accountType,
+          isActive: req.auth.isActive,
+          mustChangePassword: req.auth.mustChangePassword,
+          dahiraStatus: req.auth.dahiraStatus,
+        },
+        options,
+      );
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+export function requireSuperAdmin(options: { allowWhenPasswordChangeRequired?: boolean } = {}) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    try {
+      if (!req.auth) {
+        throw new DomainError(401, 'UNAUTHORIZED', 'Authentification requise.');
+      }
+      assertSuperAdminAccess(
+        {
+          accountType: req.auth.accountType,
+          mustChangePassword: req.auth.mustChangePassword,
+        },
+        options,
+      );
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+export function errorHandler(
+  err: unknown,
+  req: Request,
+  res: Response,
+  _next: NextFunction,
+): void {
+  if (err instanceof DomainError) {
+    if (err.retryAfterSeconds !== undefined) {
+      res.setHeader('Retry-After', String(err.retryAfterSeconds));
+    }
+    res.status(err.statusCode).json({
+      code: err.code,
+      message: err.message,
+      ...(err.retryAfterSeconds !== undefined
+        ? { retryAfterSeconds: err.retryAfterSeconds }
+        : {}),
+    });
+    return;
+  }
+
+  logger.error(
+    {
+      method: req.method,
+      path: req.path,
+      errorName: err instanceof Error ? err.name : typeof err,
+      errorMessage: err instanceof Error ? err.message : 'Unknown error',
+    },
+    'Unhandled internal error',
+  );
+
+  res.status(500).json({
+    code: 'INTERNAL_ERROR',
+    message: 'Une erreur interne est survenue.',
+  });
+}
