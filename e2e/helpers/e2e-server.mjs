@@ -150,7 +150,7 @@ backendProc.on('exit', (code) => {
   }
 });
 
-async function waitForBackend(timeoutMs = 20_000) {
+async function waitForBackend(timeoutMs = 45_000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {

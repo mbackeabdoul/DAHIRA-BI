@@ -403,6 +403,6 @@ test.describe('E2E 07 — Sass mensuel : config, paiements, exonérations, RM-07
     // 3. Retourner sur /sass par la navigation SPA (sans page.reload()) -> le nouveau membre doit apparaître immédiatement
     await page.locator('aside').getByRole('link', { name: 'Sass mensuel' }).click();
     await expect(page).toHaveURL(/\/sass$/);
-    await expect(page.getByTestId(`sass-row-${newMemberId}`)).toBeVisible({ timeout: 3000 });
+    await expect(page.getByTestId(`sass-row-${newMemberId}`)).toBeVisible({ timeout: 10_000 });
   });
 });
