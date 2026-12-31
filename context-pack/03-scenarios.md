@@ -1,10 +1,10 @@
-# Scénarios Gherkin — Lot 1 / G2 non validé
+# Scénarios Gherkin — Lot 1 / G2 validé
 
 ## Périmètre et conventions
 
-Ces scénarios couvrent les règles RM du Lot 1 : RM-01 à RM-06 et RM-13 à RM-19. RM-07 à RM-12 portent sur les paiements, la caisse et les collectes, hors Lot 1.
+Ces scénarios couvrent les règles RM du Lot 1 : RM-01 à RM-06 et RM-13 à RM-19, ainsi que les besoins transverses du Lot 1 (inscription avec fiche membre du Dieuwrigne, désactivation/réactivation des membres, changement volontaire de mot de passe, profil et déconnexion super admin, cache coquille). RM-07 à RM-12 portent sur les paiements, la caisse et les collectes, hors Lot 1.
 
-Les codes d'erreur sont ceux du cahier des charges et les codes de succès suivent la décision du demandeur : `201` pour une création, `200` pour une lecture ou modification, `204` sans contenu. RM-02 compte cinq échecs en 15 minutes pour un même numéro, puis bloque ce numéro 15 minutes ; la réponse pendant le blocage est `429` avec le délai d'attente. RM-19 applique une fenêtre glissante de 60 minutes par IP. RM-13 est conservée mais reportée au lot paiements. La consultation hors ligne des données est également reportée ; une règle de confidentialité devra être écrite avant ce lot.
+Les codes d'erreur sont ceux du cahier des charges et les codes de succès suivent la décision du demandeur : `201` pour une création, `200` pour une lecture ou modification, `204` sans contenu. L'ordre de priorité des contrôles est : `429`, puis `401`, puis `403`, puis les autres erreurs. Chaque `403` bloquant renvoie un code d'erreur applicatif distinct : `DAHIRA_SUSPENDED`, `PASSWORD_CHANGE_REQUIRED` ou `FORBIDDEN`. RM-02 compte cinq échecs en 15 minutes pour un même numéro, puis bloque ce numéro 15 minutes ; la réponse pendant le blocage est `429` avec l'en-tête `Retry-After`. RM-19 applique une fenêtre glissante de 60 minutes par IP et renvoie `429` avec l'en-tête `Retry-After`. RM-13 est conservée mais reportée au lot paiements. La consultation hors ligne des données est également reportée ; une règle de confidentialité devra être écrite avant ce lot.
 
 ```gherkin
 # language: fr
@@ -75,6 +75,31 @@ Fonctionnalité: Authentification et accès au compte
     Quand il tente d'accéder à une autre fonction du compte
     Alors l'accès est refusé
     Et le code HTTP est 403
+    Et le code d'erreur applicatif est PASSWORD_CHANGE_REQUIRED
+
+  @L1-07 @US-14
+  Scénario: Un membre change volontairement son mot de passe depuis son espace personnel
+    Étant donné un membre authentifié dont le mot de passe temporaire a déjà été changé
+    Quand il envoie son mot de passe actuel valide et un nouveau mot de passe conforme sur POST /auth/password/change
+    Alors le changement est accepté
+    Et le code HTTP est 204
+    Et le membre peut se connecter avec son nouveau mot de passe avec le code HTTP 200
+    Et une connexion avec l'ancien mot de passe échoue avec le code HTTP 401
+
+  @L1-07 @US-14
+  Scénario: Le changement volontaire échoue si le mot de passe actuel est incorrect
+    Étant donné un membre authentifié
+    Quand il soumet un mot de passe actuel incorrect sur POST /auth/password/change
+    Alors le changement est refusé
+    Et le code HTTP est 401
+    Et son mot de passe reste inchangé
+
+  @L1-07 @US-14
+  Scénario: Le changement volontaire échoue si le nouveau mot de passe est invalide
+    Étant donné un membre authentifié
+    Quand il soumet un nouveau mot de passe vide ou non conforme sur POST /auth/password/change
+    Alors le changement est refusé
+    Et le code HTTP est 400
 
 
 Fonctionnalité: Génération et remise des mots de passe temporaires
@@ -112,6 +137,39 @@ Fonctionnalité: Génération et remise des mots de passe temporaires
     Quand il demande la réinitialisation du mot de passe d'un membre
     Alors l'action est refusée
     Et le code HTTP est 403
+    Et le code d'erreur applicatif est FORBIDDEN
+
+
+Fonctionnalité: Fiche, désactivation et réactivation des membres
+
+  @L1-01 @L1-05
+  Scénario: L'inscription crée la fiche membre du Dieuwrigne avec les champs attendus
+    Étant donné un Dieuwrigne qui inscrit une nouvelle dahira avec nom, ville, nom complet, téléphone et mot de passe
+    Quand l'inscription aboutit avec le code HTTP 201
+    Alors une fiche membre active est créée pour le Dieuwrigne avec son nom complet, son téléphone, son numéro de membre et sa date d'adhésion
+    Et le Dieuwrigne peut consulter sa propre fiche via GET /members/me avec le code HTTP 200
+    Et le compteur de membres actifs de la dahira est 1 et celui des membres désactivés est 0
+
+  @L1-06
+  Scénario: Un utilisateur autorisé désactive puis réactive un membre
+    Étant donné un utilisateur autorisé dans sa dahira
+    Et un membre actif autre que le Dieuwrigne dans cette dahira
+    Quand l'utilisateur désactive ce membre via PATCH /members/{memberId}/status avec le statut disabled
+    Alors le code HTTP est 200
+    Et le membre ne peut plus se connecter (code HTTP 401)
+    Quand l'utilisateur réactive ce membre via PATCH /members/{memberId}/status avec le statut active
+    Alors le code HTTP est 200
+    Et le membre peut de nouveau se connecter avec le code HTTP 200
+
+  @L1-06
+  Scénario: Le compte membre du Dieuwrigne ne peut pas être désactivé
+    Étant donné un utilisateur authentifié dans sa dahira
+    Et la fiche membre du Dieuwrigne de cette dahira
+    Quand une tentative de désactivation est envoyée sur PATCH /members/{memberId}/status pour le Dieuwrigne
+    Alors l'action est refusée
+    Et le code HTTP est 409
+    Et le code d'erreur applicatif est CANNOT_DISABLE_DIEUWRIGNE
+    Et le Dieuwrigne reste actif
 
 
 Fonctionnalité: Autorisation et données personnelles des membres
@@ -148,10 +206,11 @@ Fonctionnalité: Autorisation et données personnelles des membres
 
   @RM-04
   Scénario: Un rôle personnalisé ne confère pas les permissions réservées
-    Étant donné un rôle personnalisé doté de permissions choisies dans la liste fixe
-    Quand ce rôle est utilisé pour demander la gestion des rôles, des paramètres ou des sauvegardes
+    Étant donné un rôle personnalisé doté de permissions choisies dans la liste fixe des quatre permissions (membres, finances, événements, leçons)
+    Quand ce rôle est utilisé pour demander la gestion des rôles, des paramètres, des sauvegardes ou la réinitialisation d'un mot de passe
     Alors ces permissions ne sont pas accordées
     Et le code HTTP est 403
+    Et le code d'erreur applicatif est FORBIDDEN
 
   @RM-05
   Scénario: Un membre consulte ses propres données personnelles
@@ -218,7 +277,7 @@ Fonctionnalité: Gestion des rôles
   @RM-14
   Scénario: Le Dieuwrigne crée un rôle personnalisé avec des permissions autorisées
     Étant donné un Dieuwrigne authentifié dans sa dahira
-    Quand il crée un rôle avec des permissions de la liste fixe
+    Quand il crée un rôle avec une ou plusieurs des quatre permissions fixes du Lot 1 (membres, finances, événements, leçons)
     Alors le rôle est créé
     Et le code HTTP est 201
 
@@ -322,12 +381,38 @@ Fonctionnalité: Dahira suspendue
     Et le code HTTP est 200
 
   @RM-16
-  Scénario: Un compte d'une dahira suspendue ne peut pas effectuer d'action métier
+  Scénario: Un compte d'une dahira suspendue ne peut pas effectuer d'action métier avec une session ouverte
     Étant donné une dahira suspendue
     Et un compte authentifié appartenant à cette dahira
     Quand ce compte tente d'effectuer une action métier
     Alors l'action est refusée
     Et le code HTTP est 403
+    Et le code d'erreur applicatif est DAHIRA_SUSPENDED
+
+  @RM-16
+  Scénario: Un compte d'une dahira suspendue ne peut pas se connecter
+    Étant donné une dahira suspendue
+    Et un compte actif appartenant à cette dahira avec des identifiants valides
+    Quand ce compte tente de se connecter via POST /auth/sessions
+    Alors la connexion est refusée
+    Et le code HTTP est 403
+    Et le code d'erreur applicatif est DAHIRA_SUSPENDED
+    Et aucune session n'est créée
+
+  @RM-16 @RM-01 @RM-02
+  Scénario: L'ordre de priorité 429, 401 puis 403 est respecté pour une dahira suspendue
+    Étant donné une dahira suspendue et un compte appartenant à cette dahira
+    Quand une tentative de connexion est effectuée avec un mot de passe incorrect avant blocage
+    Alors le code HTTP est 401 et non 403
+    Quand le numéro est bloqué après cinq échecs en 15 minutes et qu'une nouvelle tentative est effectuée
+    Alors le code HTTP est 429 avec l'en-tête Retry-After, avant 401 et 403
+
+  @RM-16
+  Scénario: Un compte d'une dahira suspendue avec session ouverte peut se déconnecter
+    Étant donné une dahira suspendue et une session encore ouverte d'un compte de cette dahira
+    Quand ce compte appelle DELETE /auth/sessions/current
+    Alors la session est révoquée
+    Et le code HTTP est 204
 
 
 Fonctionnalité: Gestion du statut des dahiras
@@ -338,7 +423,7 @@ Fonctionnalité: Gestion du statut des dahiras
     Et une dahira dont le statut doit être changé
     Quand le super admin suspend cette dahira puis la réactive
     Alors chaque changement de statut est effectué
-    Et chaque changement est historisé avec son auteur et sa date
+    Et chaque changement est historisé en base avec son ancien statut, son nouveau statut, son auteur et sa date (vérifié en test d'intégration, sans écran de consultation au Lot 1)
     Et le code HTTP de chaque changement est 200
 
   @RM-17
@@ -369,11 +454,22 @@ Fonctionnalité: Initialisation du compte super admin
     Quand le super admin se connecte
     Alors le code HTTP est 200
     Et la réponse indique que le changement de mot de passe est obligatoire
-    Quand il tente de consulter la liste des dahiras avant ce changement
+    Quand il tente de consulter son profil ou la liste des dahiras avant ce changement
     Alors l'accès est refusé avec le code HTTP 403
+    Et le code d'erreur applicatif est PASSWORD_CHANGE_REQUIRED
     Quand il change son mot de passe
     Alors le code HTTP est 204
-    Et il peut ensuite consulter la liste des dahiras avec le code HTTP 200
+    Et il peut ensuite consulter son profil via GET /super-admin/auth/me avec le code HTTP 200
+    Et il peut consulter la liste des dahiras avec le code HTTP 200
+
+  @L1-super-admin-init
+  Scénario: Le super admin consulte son profil et se déconnecte
+    Étant donné un super admin authentifié dont le mot de passe initial a été changé
+    Quand il appelle GET /super-admin/auth/me
+    Alors son profil non sensible est retourné avec le code HTTP 200
+    Quand il appelle DELETE /super-admin/auth/sessions/current
+    Alors sa session est révoquée avec le code HTTP 204
+    Et un appel ultérieur à GET /super-admin/auth/me échoue avec le code HTTP 401
 
   @L1-super-admin-init
   Scénario: Le script refuse de s'exécuter si un compte super admin existe déjà
@@ -392,17 +488,18 @@ Fonctionnalité: Limites d'accès du super admin
     Quand il consulte la liste des dahiras à gérer
     Alors chaque entrée contient le nom, la ville, le statut et la date de création de la dahira
     Et chaque entrée contient le nom et le téléphone du Dieuwrigne
-    Et chaque entrée contient le nombre de membres actifs et le nombre de membres désactivés
+    Et chaque entrée contient le nombre de membres actifs (Dieuwrigne inclus) et le nombre de membres désactivés
     Et le code HTTP est 200
     Et aucune identité de membre ni donnée de caisse n'est accessible
 
   @RM-18
-  Scénario: Le super admin ne peut pas accéder aux données internes des membres
+  Scénario: Le super admin ne peut pas accéder aux routes métier des dahiras
     Étant donné un super admin authentifié
     Et un membre appartenant à une dahira
-    Quand le super admin demande la fiche de ce membre
+    Quand le super admin demande la fiche de ce membre via GET /members/{memberId} ou toute autre route métier
     Alors l'accès est refusé
     Et le code HTTP est 403
+    Et le code d'erreur applicatif est FORBIDDEN
     Et aucune donnée de la fiche n'est révélée
 
 
@@ -422,6 +519,7 @@ Fonctionnalité: Limitation des inscriptions par adresse IP
     Quand une sixième inscription est tentée depuis cette adresse IP
     Alors l'inscription est refusée
     Et le code HTTP est 429
+    Et l'en-tête Retry-After indique le nombre de secondes restant avant la prochaine inscription autorisée
 
   @RM-19
   Scénario: Une inscription sortie de la fenêtre glissante ne compte plus dans la limite
@@ -454,17 +552,17 @@ Fonctionnalité: Cache hors ligne du Lot 1
 |---|---|---:|---|
 | RM-01 | Connexion compte actif ; mot de passe incorrect ; compte désactivé | 200 | 401 |
 | RM-02 | Connexion correcte avant le cinquième échec ; reconnexion après le blocage | 200 | Cinquième mauvais mot de passe : 401 ; tentative suivante pendant 15 minutes : 429 avec `Retry-After` |
-| RM-03 | Changement du mot de passe temporaire ; accès avant changement | 204 | 403 |
-| RM-04 | Permission présente ; permission absente ; non authentifié ; révocation ; rôle personnalisé restreint | 200 | 403 ; non authentifié : 401 |
-| RM-05 | Fiche propre ; fiche d'autrui ; accès après révocation | 200 | 403 |
+| RM-03 | Changement obligatoire du mot de passe temporaire (`US-04`) ; changement volontaire (`US-14`) | 204 | Accès avant changement obligatoire : `403` (`PASSWORD_CHANGE_REQUIRED`) ; mauvais mot de passe actuel : `401` ; nouveau mot de passe invalide : `400` |
+| RM-04 | Permission présente ; permission absente ; non authentifié ; révocation ; rôle personnalisé restreint | 200 | `403` (`FORBIDDEN`) ; non authentifié : `401` |
+| RM-05 | Fiche propre ; fiche d'autrui ; accès après révocation | 200 | `403` (`FORBIDDEN`) |
 | RM-06 | Téléphone inutilisé ; téléphone déjà associé dans une autre dahira | 201 | 409 |
-| RM-13 | Membre actif ; membre désactivé (lot ultérieur : paiements) | À définir avec le lot paiements | 400 |
-| RM-14 | Création/attribution par le Dieuwrigne ; tentative de gestion par adjoint ; révocation | 201 ou 204 | 403 |
+| RM-13 | Membre actif ; membre désactivé (lot ultérieur : paiements) ; désactivation/réactivation au Lot 1 (`200`) | À définir avec le lot paiements (Lot 1 statut : `200`) | Paiement membre désactivé : `400` ; tentative de désactiver le Dieuwrigne : `409` (`CANNOT_DISABLE_DIEUWRIGNE`) |
+| RM-14 | Création avec les 4 permissions fixes (`201`) ; attribution (`204`) | 201 ou 204 | `403` (`FORBIDDEN`) |
 | RM-15 | `GET /members/{memberId}` de sa dahira | `200` pour la fiche autorisée | `GET /members/{memberId}`, `PATCH /members/{memberId}`, `PATCH /members/{memberId}/status`, `POST /members/{memberId}/password-reset`, `PUT /roles/{roleId}/members/{memberId}` et `DELETE /roles/{roleId}/members/{memberId}` visant une ressource d'une autre dahira : `404`, sans aucune donnée de la ressource |
-| RM-16 | Action autorisée dans une dahira active ; action d'une dahira suspendue | 200 | 403 |
-| RM-17 | Suspension/réactivation par super admin ; tentative par Dieuwrigne | 200 | 403 |
-| RM-18 | Liste avec les champs autorisés et compteurs agrégés ; demande de fiche interne | 200 | 403, sans identité de membre ni donnée de caisse |
-| RM-19 | Cinquième inscription par IP ; inscription après sortie de fenêtre | 201 | Sixième inscription dans la fenêtre glissante de 60 minutes : 429 |
+| RM-16 | Action autorisée dans une dahira active ; déconnexion d'une dahira suspendue (`204`) | 200 / 204 | Connexion et sessions ouvertes d'une dahira suspendue : `403` (`DAHIRA_SUSPENDED`), après priorité `429` puis `401` |
+| RM-17 | Suspension/réactivation par super admin (historique en base testé, sans écran au Lot 1) ; profil (`200`) et déconnexion (`204`) | 200 / 204 | Action par Dieuwrigne : `403` (`FORBIDDEN`) |
+| RM-18 | Liste avec les champs autorisés et compteurs agrégés (Dieuwrigne inclus) ; demande de fiche interne / route métier | 200 | `403` (`FORBIDDEN`), sans identité de membre ni donnée de caisse |
+| RM-19 | Cinquième inscription par IP ; inscription après sortie de fenêtre | 201 | Sixième inscription dans la fenêtre glissante de 60 minutes : `429` avec `Retry-After` |
 
 ## Écarts et précisions encore nécessaires
 

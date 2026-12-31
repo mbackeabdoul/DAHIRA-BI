@@ -2,8 +2,7 @@
 name: reviewer-agent
 description: Revue de code
 tools:
-  - view_file
-  - grep_search
+  - read_file
 mainAgent: false
 model: inherit
 ---

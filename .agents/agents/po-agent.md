@@ -2,8 +2,7 @@
 name: po-agent
 description: Backlog et priorités
 tools:
-  - view_file
-  - grep_search
+  - read_file
 mainAgent: false
 model: inherit
 ---

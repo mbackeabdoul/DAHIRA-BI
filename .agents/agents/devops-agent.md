@@ -2,11 +2,10 @@
 name: devops-agent
 description: CI et Docker
 tools:
-  - view_file
-  - grep_search
+  - read_file
+  - write_file
+  - edit_file
   - run_command
-  - write_to_file
-  - replace_file_content
 mainAgent: false
 model: inherit
 ---

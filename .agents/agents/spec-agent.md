@@ -2,8 +2,7 @@
 name: spec-agent
 description: Scénarios de test
 tools:
-  - view_file
-  - grep_search
+  - read_file
 mainAgent: false
 model: inherit
 ---

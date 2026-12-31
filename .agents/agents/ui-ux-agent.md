@@ -1,6 +1,9 @@
 ---
 name: ui-ux-agent
 description: Maquettes avec Stitch
+tools:
+  - read_file
+  - stitch/*
 mainAgent: false
 model: inherit
 ---

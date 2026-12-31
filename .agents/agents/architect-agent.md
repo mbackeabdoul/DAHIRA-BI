@@ -2,8 +2,7 @@
 name: architect-agent
 description: Architecture
 tools:
-  - view_file
-  - grep_search
+  - read_file
 mainAgent: false
 model: inherit
 ---
