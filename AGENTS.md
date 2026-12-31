@@ -7,6 +7,7 @@
 - Jamais de password_hash dans une réponse. Aucun mot de passe n'est renvoyé, sauf le mot de passe temporaire généré côté serveur et remis une seule fois dans la réponse de création ou de réinitialisation ; ces réponses portent `Cache-Control: no-store`, le secret n'est jamais journalisé et ne peut pas être relu ensuite.
 - Aucune écriture de caisse modifiée ou supprimée : on annule.
 - Les tests sont écrits avant le code (TDD) ; chaque règle métier a au moins un cas valide et un cas invalide.
+- Aucun nouveau fichier de code ou de test (`*.ts`, `*.tsx`, `*.mjs`) ne dépasse 300 lignes : découper proprement par module, sous-composant ou scénario.
 - Jamais de commit de code sur main, branches feat/*.
 - Fusion et déploiement : uniquement après validation humaine.
 - Une dahira n'accède jamais aux données d'une autre (test obligatoire).
