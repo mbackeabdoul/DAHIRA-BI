@@ -565,4 +565,201 @@ describe.skipIf(!testDbUrl)('Integration PostgreSQL — Lot 1 API (RM-01..RM-06,
     expect(adminLogout.status).toBe(204);
     expect((await adminAgent.get('/api/v1/super-admin/auth/me')).status).toBe(401);
   });
+
+  it('Security hardening: delegate cannot edit Dieuwrigne (403), password reuse rejected (400) & 401->400 order, concurrent RM-19 anti-TOCTOU, CSRF guard, malformed JSON 400, simple member 403, idempotent super-admin status', async () => {
+    // 1. Register Dahira A + delegate with members:manage + simple member
+    const { agent: chefA, res: regA } = await registerAndAgent({
+      name: 'Dahira Hardening A',
+      city: 'Dakar',
+      fullName: 'Chef A',
+      phone: '778000001',
+    });
+    const chefAMemberId = regA.body.member.id as string;
+    const dahiraAId = regA.body.dahira.id as string;
+
+    const delCreate = await chefA.post('/api/v1/members').send({
+      fullName: 'Délégué A',
+      phone: '778000002',
+    });
+    const delId = delCreate.body.member.id as string;
+    const delTempPwd = delCreate.body.temporaryPassword as string;
+
+    const simpleCreate = await chefA.post('/api/v1/members').send({
+      fullName: 'Simple A',
+      phone: '778000003',
+    });
+    const simpleId = simpleCreate.body.member.id as string;
+    const simpleTempPwd = simpleCreate.body.temporaryPassword as string;
+
+    // Assign Adjoint role to delegate
+    const rolesRes = await chefA.get('/api/v1/roles');
+    const adjointRole = rolesRes.body.roles.find((r: { code: string }) => r.code === 'adjoint');
+    await chefA.put(`/api/v1/roles/${adjointRole.id}/members/${delId}`);
+
+    // Log in delegate -> test RM-03 password reuse rejection & 401->400 order
+    const delAgent = request.agent(app);
+    await delAgent.post('/api/v1/auth/sessions').send({
+      phone: '778000002',
+      password: delTempPwd,
+    });
+
+    // Wrong currentPassword + weak newPassword -> 401 FIRST (401 -> 400)
+    const wrongThenWeak = await delAgent.post('/api/v1/auth/password/change').send({
+      currentPassword: 'WrongPassword!',
+      newPassword: '123',
+    });
+    expect(wrongThenWeak.status).toBe(401);
+
+    // Reusing exact temporary password -> 400 VALIDATION_ERROR
+    const reuseMandatory = await delAgent.post('/api/v1/auth/password/change').send({
+      currentPassword: delTempPwd,
+      newPassword: delTempPwd,
+    });
+    expect(reuseMandatory.status).toBe(400);
+    expect(reuseMandatory.body.code).toBe('VALIDATION_ERROR');
+
+    // Change to a distinct password -> 204
+    const okMandatory = await delAgent.post('/api/v1/auth/password/change').send({
+      currentPassword: delTempPwd,
+      newPassword: 'DelegatePass2026!',
+    });
+    expect(okMandatory.status).toBe(204);
+
+    // Voluntary password reuse -> 400 VALIDATION_ERROR
+    const reuseVoluntary = await delAgent.post('/api/v1/auth/password/change').send({
+      currentPassword: 'DelegatePass2026!',
+      newPassword: 'DelegatePass2026!',
+    });
+    expect(reuseVoluntary.status).toBe(400);
+    expect(reuseVoluntary.body.code).toBe('VALIDATION_ERROR');
+
+    // Majeur 1 (RM-04): Delegate with members:manage CANNOT edit Dieuwrigne's profile -> 403 FORBIDDEN
+    const editChefByDelegate = await delAgent
+      .patch(`/api/v1/members/${chefAMemberId}`)
+      .send({ fullName: 'Hijacked Chef' });
+    expect(editChefByDelegate.status).toBe(403);
+    expect(editChefByDelegate.body.code).toBe('FORBIDDEN');
+
+    // Delegate CAN still edit a normal member -> 200
+    const editSimpleByDelegate = await delAgent
+      .patch(`/api/v1/members/${simpleId}`)
+      .send({ fullName: 'Simple A Modifié' });
+    expect(editSimpleByDelegate.status).toBe(200);
+
+    // Dieuwrigne CAN still edit own profile -> 200
+    const editChefBySelf = await chefA
+      .patch(`/api/v1/members/${chefAMemberId}`)
+      .send({ fullName: 'Chef A Modifié' });
+    expect(editChefBySelf.status).toBe(200);
+
+    // Simple member calling GET /members/<otherDahiraId> -> 403 FORBIDDEN (not 404)
+    const { res: regB } = await registerAndAgent({
+      name: 'Dahira Hardening B',
+      city: 'Thiès',
+      fullName: 'Chef B',
+      phone: '778000010',
+    });
+    const chefBMemberId = regB.body.member.id as string;
+
+    const simpleAgent = request.agent(app);
+    await simpleAgent.post('/api/v1/auth/sessions').send({
+      phone: '778000003',
+      password: simpleTempPwd,
+    });
+    await simpleAgent.post('/api/v1/auth/password/change').send({
+      currentPassword: simpleTempPwd,
+      newPassword: 'SimplePass2026!',
+    });
+    const simpleOtherDahira = await simpleAgent.get(`/api/v1/members/${chefBMemberId}`);
+    expect(simpleOtherDahira.status).toBe(403);
+    expect(simpleOtherDahira.body.code).toBe('FORBIDDEN');
+
+    // Majeur 4: CSRF Origin/Referer check on mutating routes
+    const badOriginRes = await chefA
+      .patch(`/api/v1/members/${simpleId}`)
+      .set('Origin', 'https://evil.example')
+      .send({ fullName: 'CSRF Attempt' });
+    expect(badOriginRes.status).toBe(403);
+    expect(badOriginRes.body.code).toBe('FORBIDDEN');
+
+    const badRefererRes = await chefA
+      .patch(`/api/v1/members/${simpleId}`)
+      .set('Referer', 'https://evil.example/attack')
+      .send({ fullName: 'CSRF Referer Attempt' });
+    expect(badRefererRes.status).toBe(403);
+    expect(badRefererRes.body.code).toBe('FORBIDDEN');
+
+    const goodOriginRes = await chefA
+      .patch(`/api/v1/members/${simpleId}`)
+      .set('Origin', config.frontendOrigin)
+      .send({ fullName: 'Legit Origin Update' });
+    expect(goodOriginRes.status).toBe(200);
+
+    // Mineur: Malformed JSON returns 400 VALIDATION_ERROR (not 500)
+    const malformedJsonRes = await chefA
+      .post('/api/v1/members')
+      .set('Content-Type', 'application/json')
+      .send('{"fullName": "Broken"');
+    expect(malformedJsonRes.status).toBe(400);
+    expect(malformedJsonRes.body.code).toBe('VALIDATION_ERROR');
+
+    // Mineur: Idempotent super-admin status change does not create duplicate DahiraStatusEvent
+    const initAdmin = await initializeSuperAdmin(prisma, {
+      SUPER_ADMIN_PHONE: '+221779999998',
+      SUPER_ADMIN_INITIAL_PASSWORD: 'InitSuperPass2026!',
+      SUPER_ADMIN_FULL_NAME: 'Super Admin Test',
+    } as NodeJS.ProcessEnv);
+    const adminAgent = request.agent(app);
+    await adminAgent.post('/api/v1/super-admin/auth/sessions').send({
+      phone: '+221779999998',
+      password: 'InitSuperPass2026!',
+    });
+    // Super admin also cannot reuse initial password -> 400
+    const adminReuse = await adminAgent.post('/api/v1/super-admin/auth/password/change').send({
+      currentPassword: 'InitSuperPass2026!',
+      newPassword: 'InitSuperPass2026!',
+    });
+    expect(adminReuse.status).toBe(400);
+    await adminAgent.post('/api/v1/super-admin/auth/password/change').send({
+      currentPassword: 'InitSuperPass2026!',
+      newPassword: 'StrongSuperPass2026!',
+    });
+
+    // Setting active -> active creates 0 events
+    const sameActive = await adminAgent
+      .patch(`/api/v1/super-admin/dahiras/${dahiraAId}/status`)
+      .send({ status: 'active' });
+    expect(sameActive.status).toBe(200);
+    expect(await prisma.dahiraStatusEvent.count({ where: { dahiraId: dahiraAId } })).toBe(0);
+
+    // Setting active -> suspended creates 1 event, repeating suspended -> suspended stays 1 event
+    await adminAgent
+      .patch(`/api/v1/super-admin/dahiras/${dahiraAId}/status`)
+      .send({ status: 'suspended' });
+    await adminAgent
+      .patch(`/api/v1/super-admin/dahiras/${dahiraAId}/status`)
+      .send({ status: 'suspended' });
+    const eventsAfterRepeat = await prisma.dahiraStatusEvent.findMany({
+      where: { dahiraId: dahiraAId },
+    });
+    expect(eventsAfterRepeat).toHaveLength(1);
+    expect(eventsAfterRepeat[0]?.actorAccountId).toBe(initAdmin.accountId);
+
+    // Majeur 3 (RM-19 anti-TOCTOU): 7 concurrent registrations from same IP -> strictly 5 x 201 and 2 x 429
+    const burstIp = '198.51.100.77';
+    const burstResults = await Promise.all(
+      Array.from({ length: 7 }, (_, idx) =>
+        registerAndAgent({
+          name: `Burst Dahira ${idx + 1}`,
+          city: 'Dakar',
+          fullName: `Burst Chef ${idx + 1}`,
+          phone: `77890000${idx + 1}`,
+          ip: burstIp,
+        }),
+      ),
+    );
+    const statuses = burstResults.map((r) => r.res.status);
+    expect(statuses.filter((s) => s === 201)).toHaveLength(5);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(2);
+  });
 });

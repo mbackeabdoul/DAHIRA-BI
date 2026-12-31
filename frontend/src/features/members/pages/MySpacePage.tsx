@@ -1,10 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Lock, User } from 'lucide-react';
 import { ApiError } from '../../../api/httpClient';
 import { useChangePassword } from '../../auth/hooks/useAuthMutations';
 import { useMyMember } from '../hooks/useMembers';
 
 export function MySpacePage() {
+  const baseId = useId();
+  const currentPwdId = `${baseId}-current-password`;
+  const newPwdId = `${baseId}-new-password`;
+  const confirmPwdId = `${baseId}-confirm-password`;
+
   const { data: member, isLoading } = useMyMember();
   const changePwd = useChangePassword('dahira');
 
@@ -104,10 +109,11 @@ export function MySpacePage() {
 
         <form onSubmit={handleVoluntaryPasswordChange} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1">
+            <label htmlFor={currentPwdId} className="block text-sm font-semibold text-[#181D16] mb-1">
               Mot de passe actuel
             </label>
             <input
+              id={currentPwdId}
               type="password"
               required
               value={currentPassword}
@@ -116,10 +122,11 @@ export function MySpacePage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1">
+            <label htmlFor={newPwdId} className="block text-sm font-semibold text-[#181D16] mb-1">
               Nouveau mot de passe (8 caractères minimum)
             </label>
             <input
+              id={newPwdId}
               type="password"
               required
               value={newPassword}
@@ -128,10 +135,11 @@ export function MySpacePage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1">
+            <label htmlFor={confirmPwdId} className="block text-sm font-semibold text-[#181D16] mb-1">
               Confirmer le nouveau mot de passe
             </label>
             <input
+              id={confirmPwdId}
               type="password"
               required
               value={confirmPassword}

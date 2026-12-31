@@ -5,6 +5,7 @@ import {
   assertCanResetMemberPassword,
   assertCanManageRoles,
   assertCanReadMember,
+  assertCanUpdateMember,
   assertSuperAdminAccess,
   DomainError,
 } from '../../../src/domain/access-control.js';
@@ -101,6 +102,21 @@ describe('Domain: Access control, error codes and invariants (RM-01..RM-18)', ()
     expect(() => assertCanReadMember('m1', 'm1', [])).not.toThrow();
     expect(() => assertCanReadMember('m1', 'm2', ['members:manage'])).not.toThrow();
     expect(() => assertCanReadMember('m1', 'm2', [])).toThrowError(DomainError);
+  });
+
+  it('protects Dieuwrigne profile from modification by delegates (RM-04)', () => {
+    expect(() => assertCanUpdateMember('dieuwrigne', 'dieuwrigne')).not.toThrow();
+    expect(() => assertCanUpdateMember('dieuwrigne', 'member')).not.toThrow();
+    expect(() => assertCanUpdateMember('member', 'member')).not.toThrow();
+
+    try {
+      assertCanUpdateMember('member', 'dieuwrigne');
+      expect.fail('Expected DomainError');
+    } catch (e) {
+      const err = e as DomainError;
+      expect(err.statusCode).toBe(403);
+      expect(err.code).toBe('FORBIDDEN');
+    }
   });
 
   it('enforces super admin access and mandatory password change (RM-17)', () => {

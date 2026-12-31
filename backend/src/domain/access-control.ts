@@ -120,6 +120,19 @@ export function assertCanReadMember(
   );
 }
 
+export function assertCanUpdateMember(
+  actorAccountType: AccountRoleType,
+  targetAccountType: AccountRoleType,
+): void {
+  if (targetAccountType === 'dieuwrigne' && actorAccountType !== 'dieuwrigne') {
+    throw new DomainError(
+      403,
+      'FORBIDDEN',
+      'Seul le Dieuwrigne peut modifier sa propre fiche.',
+    );
+  }
+}
+
 export function assertCanDisableMember(
   targetAccountType: AccountRoleType,
   requestedStatus: 'active' | 'disabled',

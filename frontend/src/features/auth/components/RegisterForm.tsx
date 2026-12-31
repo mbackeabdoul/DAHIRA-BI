@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
 interface RegisterFormProps {
@@ -14,6 +14,13 @@ interface RegisterFormProps {
 }
 
 export function RegisterForm({ disabled, submitting, onSubmit }: RegisterFormProps) {
+  const baseId = useId();
+  const nameId = `${baseId}-name`;
+  const cityId = `${baseId}-city`;
+  const fullNameId = `${baseId}-fullName`;
+  const phoneId = `${baseId}-phone`;
+  const passwordId = `${baseId}-password`;
+
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
   const [fullName, setFullName] = useState('');
@@ -30,10 +37,11 @@ export function RegisterForm({ disabled, submitting, onSubmit }: RegisterFormPro
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+        <label htmlFor={nameId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
           Nom de la dahira
         </label>
         <input
+          id={nameId}
           type="text"
           required
           placeholder="Dahira Touba Darou Salam"
@@ -44,8 +52,11 @@ export function RegisterForm({ disabled, submitting, onSubmit }: RegisterFormPro
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-[#181D16] mb-1.5">Ville</label>
+        <label htmlFor={cityId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
+          Ville
+        </label>
         <input
+          id={cityId}
           type="text"
           required
           placeholder="Dakar"
@@ -56,10 +67,11 @@ export function RegisterForm({ disabled, submitting, onSubmit }: RegisterFormPro
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+        <label htmlFor={fullNameId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
           Nom complet du Dieuwrigne
         </label>
         <input
+          id={fullNameId}
           type="text"
           required
           placeholder="Modou Diop"
@@ -70,10 +82,11 @@ export function RegisterForm({ disabled, submitting, onSubmit }: RegisterFormPro
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+        <label htmlFor={phoneId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
           Numéro de téléphone
         </label>
         <input
+          id={phoneId}
           type="tel"
           required
           placeholder="77 000 00 00"
@@ -84,11 +97,12 @@ export function RegisterForm({ disabled, submitting, onSubmit }: RegisterFormPro
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+        <label htmlFor={passwordId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
           Mot de passe (8 caractères minimum)
         </label>
         <div className="relative">
           <input
+            id={passwordId}
             type={showPassword ? 'text' : 'password'}
             required
             value={password}

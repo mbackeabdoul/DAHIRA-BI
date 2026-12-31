@@ -16,7 +16,7 @@ import { RolesService } from './modules/roles/roles.service.js';
 import { PrismaSuperAdminRepository } from './modules/super-admin/prisma-super-admin.repository.js';
 import { createSuperAdminRouter } from './modules/super-admin/super-admin.routes.js';
 import { SuperAdminService } from './modules/super-admin/super-admin.service.js';
-import { errorHandler } from './presentation/middleware.js';
+import { createCsrfOriginGuard, errorHandler } from './presentation/middleware.js';
 
 export function createApp(prisma: PrismaClient, config: AppConfig): Express {
   const app = express();
@@ -29,6 +29,7 @@ export function createApp(prisma: PrismaClient, config: AppConfig): Express {
       credentials: true,
     }),
   );
+  app.use(createCsrfOriginGuard(config.frontendOrigin));
   app.use(express.json({ limit: '256kb' }));
   app.use(cookieParser());
 

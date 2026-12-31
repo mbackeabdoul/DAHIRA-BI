@@ -225,11 +225,6 @@ export class AuthService {
       );
     }
 
-    const pwdCheck = validateNewPassword(input.newPassword);
-    if (!pwdCheck.valid) {
-      throw new DomainError(400, 'VALIDATION_ERROR', pwdCheck.reason ?? 'Nouveau mot de passe invalide.');
-    }
-
     const passwordHash = await this.repo.findPasswordHashByAccountId(actor.accountId);
     if (!passwordHash) {
       throw new DomainError(401, 'UNAUTHORIZED', 'Session invalide.');
@@ -238,6 +233,19 @@ export class AuthService {
     const validCurrent = await verifyPassword(passwordHash, input.currentPassword ?? '');
     if (!validCurrent) {
       throw new DomainError(401, 'UNAUTHORIZED', 'Mot de passe actuel incorrect.');
+    }
+
+    const pwdCheck = validateNewPassword(input.newPassword);
+    if (!pwdCheck.valid) {
+      throw new DomainError(400, 'VALIDATION_ERROR', pwdCheck.reason ?? 'Nouveau mot de passe invalide.');
+    }
+
+    if (input.newPassword === input.currentPassword) {
+      throw new DomainError(
+        400,
+        'VALIDATION_ERROR',
+        'Le nouveau mot de passe doit être différent du mot de passe actuel.',
+      );
     }
 
     await this.repo.updatePassword(actor.accountId, await hashPassword(input.newPassword));

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
 interface LoginFormProps {
@@ -8,6 +8,10 @@ interface LoginFormProps {
 }
 
 export function LoginForm({ disabled, submitting, onSubmit }: LoginFormProps) {
+  const baseId = useId();
+  const phoneId = `${baseId}-phone`;
+  const passwordId = `${baseId}-password`;
+
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -21,10 +25,11 @@ export function LoginForm({ disabled, submitting, onSubmit }: LoginFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+        <label htmlFor={phoneId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
           Numéro de téléphone
         </label>
         <input
+          id={phoneId}
           type="tel"
           required
           placeholder="77 000 00 00"
@@ -35,9 +40,12 @@ export function LoginForm({ disabled, submitting, onSubmit }: LoginFormProps) {
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-[#181D16] mb-1.5">Mot de passe</label>
+        <label htmlFor={passwordId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
+          Mot de passe
+        </label>
         <div className="relative">
           <input
+            id={passwordId}
             type={showPassword ? 'text' : 'password'}
             required
             value={password}

@@ -125,13 +125,15 @@ export function MemberDetailPanel({
       </div>
 
       <div className="space-y-2.5 pt-2 border-t border-[#E5E2D9]">
-        <button
-          type="button"
-          onClick={() => onEdit(member)}
-          className="w-full py-2.5 px-4 rounded-xl bg-[#14532D] text-white text-sm font-semibold hover:bg-[#0F3E21] cursor-pointer"
-        >
-          Modifier la fiche
-        </button>
+        {(isDieuwrigne || member.accountType !== 'dieuwrigne') && (
+          <button
+            type="button"
+            onClick={() => onEdit(member)}
+            className="w-full py-2.5 px-4 rounded-xl bg-[#14532D] text-white text-sm font-semibold hover:bg-[#0F3E21] cursor-pointer"
+          >
+            Modifier la fiche
+          </button>
+        )}
 
         {isDieuwrigne && member.accountType !== 'dieuwrigne' && (
           <button

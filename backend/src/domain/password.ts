@@ -5,10 +5,9 @@ const TEMP_PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxy
 const TEMP_PASSWORD_LENGTH = 12;
 
 export function generateTemporaryPassword(): string {
-  const bytes = crypto.randomBytes(TEMP_PASSWORD_LENGTH);
   let chars = '';
   for (let i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
-    const idx = bytes[i]! % TEMP_PASSWORD_ALPHABET.length;
+    const idx = crypto.randomInt(0, TEMP_PASSWORD_ALPHABET.length);
     chars += TEMP_PASSWORD_ALPHABET[idx];
   }
   return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`;

@@ -17,6 +17,45 @@ declare global {
   }
 }
 
+const MUTATING_HTTP_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+export function createCsrfOriginGuard(frontendOrigin: string) {
+  const expectedOrigin = new URL(frontendOrigin).origin;
+
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!MUTATING_HTTP_METHODS.has(req.method.toUpperCase())) {
+      next();
+      return;
+    }
+
+    const originHeader = req.get('origin');
+    if (originHeader) {
+      if (originHeader !== expectedOrigin) {
+        next(new DomainError(403, 'FORBIDDEN', 'Origine de requête non autorisée.'));
+        return;
+      }
+      next();
+      return;
+    }
+
+    const refererHeader = req.get('referer');
+    if (refererHeader) {
+      try {
+        const refererOrigin = new URL(refererHeader).origin;
+        if (refererOrigin !== expectedOrigin) {
+          next(new DomainError(403, 'FORBIDDEN', 'Origine de requête non autorisée.'));
+          return;
+        }
+      } catch {
+        next(new DomainError(403, 'FORBIDDEN', 'Origine de requête non autorisée.'));
+        return;
+      }
+    }
+
+    next();
+  };
+}
+
 export function createRequireAuth(authService: AuthService) {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -91,6 +130,18 @@ export function errorHandler(
       ...(err.retryAfterSeconds !== undefined
         ? { retryAfterSeconds: err.retryAfterSeconds }
         : {}),
+    });
+    return;
+  }
+
+  if (
+    err instanceof SyntaxError &&
+    'status' in err &&
+    (err as { status?: unknown }).status === 400
+  ) {
+    res.status(400).json({
+      code: 'VALIDATION_ERROR',
+      message: 'Corps de requête JSON invalide.',
     });
     return;
   }

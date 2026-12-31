@@ -6,7 +6,7 @@ interface AuthIllustrationPanelProps {
 
 export function AuthIllustrationPanel({ mode }: AuthIllustrationPanelProps) {
   return (
-    <div className="hidden lg:flex lg:col-span-6 relative flex-col justify-between bg-gradient-to-br from-[#14532D] via-[#114626] to-[#0B2F19] text-white p-10 overflow-hidden">
+    <div className="hidden lg:flex lg:col-span-6 lg:min-h-screen relative flex-col justify-between bg-gradient-to-br from-[#14532D] via-[#114626] to-[#0B2F19] text-white px-12 py-10 overflow-hidden">
       {/* Subtle geometric background pattern */}
       <svg
         aria-hidden="true"

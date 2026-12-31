@@ -2,6 +2,7 @@ import {
   assertCanDisableMember,
   assertCanReadMember,
   assertCanResetMemberPassword,
+  assertCanUpdateMember,
   assertHasPermission,
   DomainError,
 } from '../../domain/access-control.js';
@@ -38,11 +39,11 @@ export class MembersService {
   }
 
   async getById(actor: AuthenticatedContext, memberId: string): Promise<MemberDto> {
+    assertCanReadMember(actor.memberId, memberId, actor.permissions);
     const member = await this.repo.findByIdAndDahira(memberId, actor.dahiraId!);
     if (!member) {
       throw new DomainError(404, 'NOT_FOUND', 'Membre introuvable.');
     }
-    assertCanReadMember(actor.memberId, member.id, actor.permissions);
     return member;
   }
 
@@ -90,6 +91,7 @@ export class MembersService {
     if (!target) {
       throw new DomainError(404, 'NOT_FOUND', 'Membre introuvable.');
     }
+    assertCanUpdateMember(actor.accountType, target.accountType);
 
     let fullName: string | undefined;
     if (input.fullName !== undefined) {

@@ -6,6 +6,10 @@ import {
   type AccountRoleType,
   type PermissionId,
 } from '../../domain/permissions.js';
+import {
+  evaluateRegistrationRateLimit,
+  REGISTRATION_WINDOW_MS,
+} from '../../domain/rate-limit.js';
 import type {
   AuthRepository,
   LoginAccountRecord,
@@ -21,6 +25,23 @@ export function isPrismaUniqueError(error: unknown): boolean {
     'code' in error &&
     (error as { code?: string }).code === 'P2002'
   );
+}
+
+export function getPrismaUniqueTargets(error: unknown): string[] {
+  if (!isPrismaUniqueError(error)) return [];
+  const target = (error as { meta?: { target?: unknown } }).meta?.target;
+  if (Array.isArray(target)) {
+    return target.filter((item): item is string => typeof item === 'string');
+  }
+  if (typeof target === 'string') {
+    return [target];
+  }
+  return [];
+}
+
+export function isPrismaUniqueTarget(error: unknown, ...candidates: string[]): boolean {
+  const targets = getPrismaUniqueTargets(error);
+  return candidates.some((candidate) => targets.includes(candidate));
 }
 
 export class PrismaAuthRepository implements AuthRepository {
@@ -43,6 +64,28 @@ export class PrismaAuthRepository implements AuthRepository {
   async createDahiraWithDieuwrigne(input: RegisterDahiraRecordInput): Promise<RegisteredDahiraRecord> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // Verrou transactionnel PostgreSQL par IP pour empêcher tout TOCTOU sur RM-19
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.ipKey}))`;
+
+        const windowStart = new Date(input.now.getTime() - REGISTRATION_WINDOW_MS);
+        const recentRows = await tx.registrationRateRecord.findMany({
+          where: { ipKey: input.ipKey, createdAt: { gt: windowStart } },
+          orderBy: { createdAt: 'asc' },
+          select: { createdAt: true },
+        });
+        const rateDecision = evaluateRegistrationRateLimit(
+          recentRows.map((r) => r.createdAt),
+          input.now,
+        );
+        if (rateDecision.blocked) {
+          throw new DomainError(
+            429,
+            'RATE_LIMITED',
+            'Trop d’inscriptions depuis cette adresse IP. Réessayez plus tard.',
+            rateDecision.retryAfterSeconds,
+          );
+        }
+
         for (const perm of FIXED_PERMISSIONS) {
           await tx.permission.upsert({
             where: { id: perm.id },
@@ -129,7 +172,7 @@ export class PrismaAuthRepository implements AuthRepository {
         };
       });
     } catch (error) {
-      if (isPrismaUniqueError(error)) {
+      if (isPrismaUniqueTarget(error, 'phone')) {
         throw new DomainError(409, 'PHONE_ALREADY_EXISTS', 'Ce numéro de téléphone est déjà associé à un compte.');
       }
       throw error;

@@ -46,9 +46,9 @@ export function AppShell({
         ];
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] flex flex-col md:flex-row">
+    <div className="min-h-screen md:h-screen md:overflow-hidden bg-[#FAF8F3] flex flex-col md:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:flex-col bg-[#14532D] text-white shrink-0 islamic-pattern">
+      <aside className="hidden md:flex md:w-64 md:h-screen md:flex-col bg-[#14532D] text-white shrink-0 islamic-pattern overflow-y-auto">
         <div className="px-5 py-5 border-b border-white/10 flex items-center gap-3">
           <img
             src="/logo-dahira-bi.png"
@@ -98,9 +98,9 @@ export function AppShell({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
         {/* Desktop Top Navbar / Mobile Header */}
-        <header className="bg-[#14532D] md:bg-white text-white md:text-[#181D16] border-b border-[#E5E2D9] px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
+        <header className="shrink-0 bg-[#14532D] md:bg-white text-white md:text-[#181D16] border-b border-[#E5E2D9] px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <h1 className="font-display text-lg md:text-xl font-bold truncate">{title}</h1>
             {subtitle && (
@@ -126,8 +126,10 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-8 pb-24 md:pb-8 max-w-6xl w-full mx-auto">
-          {children}
+        <main className="flex-1 md:overflow-y-auto">
+          <div className="p-4 md:p-8 pb-24 md:pb-8 max-w-6xl w-full mx-auto">
+            {children}
+          </div>
         </main>
       </div>
 

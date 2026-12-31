@@ -1,6 +1,8 @@
 import axios, { AxiosError } from 'axios';
 import type { ApiErrorCode } from './types';
 
+export const DAHIRA_SUSPENDED_EVENT = 'dahira:suspended';
+
 export class ApiError extends Error {
   public readonly status: number;
   public readonly code: ApiErrorCode | string;
@@ -43,10 +45,15 @@ httpClient.interceptors.response.use(
             ? Number.parseInt(retryHeader, 10)
             : undefined;
 
+      const code = typeof data?.code === 'string' ? data.code : 'INTERNAL_ERROR';
+      if (status === 403 && code === 'DAHIRA_SUSPENDED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(DAHIRA_SUSPENDED_EVENT));
+      }
+
       return Promise.reject(
         new ApiError(
           status,
-          typeof data?.code === 'string' ? data.code : 'INTERNAL_ERROR',
+          code,
           typeof data?.message === 'string'
             ? data.message
             : status === 0

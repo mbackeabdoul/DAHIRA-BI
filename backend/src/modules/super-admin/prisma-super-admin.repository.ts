@@ -72,13 +72,17 @@ export class PrismaSuperAdminRepository implements SuperAdminRepository {
     newStatus: 'active' | 'suspended',
     actorAccountId: string,
   ) {
-    const existing = await this.prisma.dahira.findUnique({
-      where: { id: dahiraId },
-      select: { id: true, status: true },
-    });
-    if (!existing) return null;
-
     const updated = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.dahira.findUnique({
+        where: { id: dahiraId },
+        select: { id: true, name: true, city: true, status: true, createdAt: true },
+      });
+      if (!existing) return null;
+
+      if (existing.status === newStatus) {
+        return existing;
+      }
+
       const dahira = await tx.dahira.update({
         where: { id: dahiraId },
         data: { status: newStatus },
@@ -96,6 +100,8 @@ export class PrismaSuperAdminRepository implements SuperAdminRepository {
 
       return dahira;
     });
+
+    if (!updated) return null;
 
     return {
       dahiraId: updated.id,

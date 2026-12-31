@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 
 interface MemberFormModalProps {
   mode: 'create' | 'edit';
@@ -17,6 +17,11 @@ export function MemberFormModal({
   onClose,
   onSubmit,
 }: MemberFormModalProps) {
+  const baseId = useId();
+  const fullNameId = `${baseId}-fullName`;
+  const phoneId = `${baseId}-phone`;
+  const joinedAtId = `${baseId}-joinedAt`;
+
   const [fullName, setFullName] = useState(initialValues.fullName);
   const [phone, setPhone] = useState(initialValues.phone);
   const [joinedAt, setJoinedAt] = useState(initialValues.joinedAt);
@@ -40,8 +45,11 @@ export function MemberFormModal({
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1">Nom complet</label>
+            <label htmlFor={fullNameId} className="block text-sm font-semibold text-[#181D16] mb-1">
+              Nom complet
+            </label>
             <input
+              id={fullNameId}
               type="text"
               required
               value={fullName}
@@ -50,8 +58,11 @@ export function MemberFormModal({
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1">Téléphone</label>
+            <label htmlFor={phoneId} className="block text-sm font-semibold text-[#181D16] mb-1">
+              Téléphone
+            </label>
             <input
+              id={phoneId}
               type="tel"
               required
               value={phone}
@@ -60,8 +71,11 @@ export function MemberFormModal({
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1">Date d’adhésion</label>
+            <label htmlFor={joinedAtId} className="block text-sm font-semibold text-[#181D16] mb-1">
+              Date d’adhésion
+            </label>
             <input
+              id={joinedAtId}
               type="date"
               value={joinedAt}
               onChange={(e) => setJoinedAt(e.target.value)}

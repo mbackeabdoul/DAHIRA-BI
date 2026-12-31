@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { DomainError } from '../../domain/access-control.js';
-import { isPrismaUniqueError } from '../auth/prisma-auth.repository.js';
+import { isPrismaUniqueTarget } from '../auth/prisma-auth.repository.js';
 import type {
   MemberDto,
   MembersRepository,
@@ -110,53 +110,67 @@ export class PrismaMembersRepository implements MembersRepository {
     passwordHash: string;
     joinedAt: Date;
   }): Promise<MemberDto> {
-    try {
-      const created = await this.prisma.$transaction(async (tx) => {
-        const existingNumbers = await tx.member.findMany({
-          where: { dahiraId: input.dahiraId },
-          select: { memberNumber: true },
-        });
-        let maxNum = 0;
-        for (const row of existingNumbers) {
-          const match = /^DH-(\d+)$/.exec(row.memberNumber);
-          if (match) {
-            const n = Number.parseInt(match[1]!, 10);
-            if (n > maxNum) maxNum = n;
+    const maxAttempts = 5;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const created = await this.prisma.$transaction(async (tx) => {
+          const existingNumbers = await tx.member.findMany({
+            where: { dahiraId: input.dahiraId },
+            select: { memberNumber: true },
+          });
+          let maxNum = 0;
+          for (const row of existingNumbers) {
+            const match = /^DH-(\d+)$/.exec(row.memberNumber);
+            if (match) {
+              const n = Number.parseInt(match[1]!, 10);
+              if (n > maxNum) maxNum = n;
+            }
           }
+          const nextNumber = `DH-${String(maxNum + 1).padStart(3, '0')}`;
+
+          const account = await tx.account.create({
+            data: {
+              dahiraId: input.dahiraId,
+              accountType: 'member',
+              fullName: input.fullName,
+              phone: input.phone,
+              passwordHash: input.passwordHash,
+              mustChangePassword: true,
+              isActive: true,
+            },
+          });
+
+          return tx.member.create({
+            data: {
+              dahiraId: input.dahiraId,
+              accountId: account.id,
+              memberNumber: nextNumber,
+              joinedAt: input.joinedAt,
+              status: 'active',
+            },
+            include: MEMBER_INCLUDE,
+          });
+        });
+
+        return mapMember(created);
+      } catch (error) {
+        if (isPrismaUniqueTarget(error, 'phone')) {
+          throw new DomainError(
+            409,
+            'PHONE_ALREADY_EXISTS',
+            'Ce numéro de téléphone est déjà associé à un compte.',
+          );
         }
-        const nextNumber = `DH-${String(maxNum + 1).padStart(3, '0')}`;
-
-        const account = await tx.account.create({
-          data: {
-            dahiraId: input.dahiraId,
-            accountType: 'member',
-            fullName: input.fullName,
-            phone: input.phone,
-            passwordHash: input.passwordHash,
-            mustChangePassword: true,
-            isActive: true,
-          },
-        });
-
-        return tx.member.create({
-          data: {
-            dahiraId: input.dahiraId,
-            accountId: account.id,
-            memberNumber: nextNumber,
-            joinedAt: input.joinedAt,
-            status: 'active',
-          },
-          include: MEMBER_INCLUDE,
-        });
-      });
-
-      return mapMember(created);
-    } catch (error) {
-      if (isPrismaUniqueError(error)) {
-        throw new DomainError(409, 'PHONE_ALREADY_EXISTS', 'Ce numéro de téléphone est déjà associé à un compte.');
+        if (
+          attempt < maxAttempts &&
+          isPrismaUniqueTarget(error, 'member_number', 'memberNumber')
+        ) {
+          continue;
+        }
+        throw error;
       }
-      throw error;
     }
+    throw new DomainError(500, 'INTERNAL_ERROR', 'Impossible de générer un numéro de membre unique.');
   }
 
   async updateMember(input: {
@@ -185,7 +199,7 @@ export class PrismaMembersRepository implements MembersRepository {
       });
       return mapMember(updated);
     } catch (error) {
-      if (isPrismaUniqueError(error)) {
+      if (isPrismaUniqueTarget(error, 'phone')) {
         throw new DomainError(409, 'PHONE_ALREADY_EXISTS', 'Ce numéro de téléphone est déjà associé à un compte.');
       }
       throw error;

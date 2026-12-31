@@ -252,7 +252,11 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
         <TemporaryPasswordModal
           memberName={tempPasswordInfo.memberName}
           temporaryPassword={tempPasswordInfo.temporaryPassword}
-          onConfirmSaved={() => setTempPasswordInfo(null)}
+          onConfirmSaved={() => {
+            setTempPasswordInfo(null);
+            createMember.reset();
+            resetPassword.reset();
+          }}
         />
       )}
     </div>

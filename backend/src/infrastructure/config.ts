@@ -24,6 +24,10 @@ export function loadConfig(): AppConfig {
       ? process.env.COOKIE_SECURE === 'true'
       : nodeEnv === 'production';
 
+  if (cookieSameSite === 'none' && !cookieSecure) {
+    throw new Error('Configuration invalide : COOKIE_SAME_SITE=none exige COOKIE_SECURE=true.');
+  }
+
   return {
     port: Number(process.env.PORT ?? 3001),
     nodeEnv,

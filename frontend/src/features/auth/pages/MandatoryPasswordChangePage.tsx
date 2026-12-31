@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Lock, LogOut } from 'lucide-react';
 import { ApiError } from '../../../api/httpClient';
 import { useChangePassword } from '../hooks/useAuthMutations';
@@ -14,6 +14,11 @@ export function MandatoryPasswordChangePage({
   onSuccess,
   onLogout,
 }: MandatoryPasswordChangePageProps) {
+  const baseId = useId();
+  const currentPwdId = `${baseId}-current-password`;
+  const newPwdId = `${baseId}-new-password`;
+  const confirmPwdId = `${baseId}-confirm-password`;
+
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -65,10 +70,11 @@ export function MandatoryPasswordChangePage({
           )}
 
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+            <label htmlFor={currentPwdId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
               Mot de passe actuel
             </label>
             <input
+              id={currentPwdId}
               type="password"
               required
               value={currentPassword}
@@ -78,10 +84,11 @@ export function MandatoryPasswordChangePage({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+            <label htmlFor={newPwdId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
               Nouveau mot de passe (8 caractères minimum)
             </label>
             <input
+              id={newPwdId}
               type="password"
               required
               value={newPassword}
@@ -91,10 +98,11 @@ export function MandatoryPasswordChangePage({
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+            <label htmlFor={confirmPwdId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
               Confirmer le nouveau mot de passe
             </label>
             <input
+              id={confirmPwdId}
               type="password"
               required
               value={confirmPassword}

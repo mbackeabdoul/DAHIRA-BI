@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Clock, ShieldCheck } from 'lucide-react';
 import { ApiError } from '../../../api/httpClient';
@@ -6,6 +6,10 @@ import { useAuth } from '../../../context/AuthContext';
 import { useSuperAdminLogin } from '../hooks/useSuperAdmin';
 
 export function SuperAdminLoginPage() {
+  const baseId = useId();
+  const phoneId = `${baseId}-phone`;
+  const passwordId = `${baseId}-password`;
+
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -77,10 +81,11 @@ export function SuperAdminLoginPage() {
           )}
 
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+            <label htmlFor={phoneId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
               Numéro de téléphone
             </label>
             <input
+              id={phoneId}
               type="tel"
               required
               value={phone}
@@ -90,10 +95,11 @@ export function SuperAdminLoginPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-[#181D16] mb-1.5">
+            <label htmlFor={passwordId} className="block text-sm font-semibold text-[#181D16] mb-1.5">
               Mot de passe
             </label>
             <input
+              id={passwordId}
               type="password"
               required
               value={password}

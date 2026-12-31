@@ -84,21 +84,38 @@ export function AuthPage({ initialTab = 'login' }: { initialTab?: 'login' | 'reg
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] flex items-center justify-center p-4 lg:p-8">
-      <div className="w-full max-w-md lg:max-w-5xl bg-white border border-[#E5E2D9] rounded-2xl overflow-hidden shadow-sm grid grid-cols-1 lg:grid-cols-12">
-        <div className="lg:col-span-6 flex flex-col">
-          {/* Header compact sur mobile, épuré sur desktop */}
-          <div className="bg-[#14532D] islamic-pattern px-6 py-6 text-white text-center lg:bg-white lg:bg-none lg:text-[#181D16] lg:text-left lg:px-8 lg:pt-8 lg:pb-4">
-            <img
-              src="/logo-dahira-bi.png"
-              alt="Dahira-Bi"
-              className="w-16 h-16 mx-auto mb-3 rounded-xl bg-[#FAF8F3] p-1 object-contain shadow-sm lg:hidden"
-            />
-            <h1 className="font-display text-2xl font-bold">
+    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#FAF8F3]">
+      {/* Panneau visuel plein écran à GAUCHE sur desktop */}
+      <AuthIllustrationPanel mode={tab} />
+
+      {/* Panneau formulaire à DROITE sur desktop, compact sur mobile */}
+      <div className="lg:col-span-6 min-h-screen flex flex-col bg-white lg:bg-[#FAF8F3] lg:justify-center lg:px-12 lg:py-10">
+        {/* En-tête mobile uniquement */}
+        <div className="bg-[#14532D] islamic-pattern px-6 py-6 text-white text-center lg:hidden">
+          <img
+            src="/logo-dahira-bi.png"
+            alt="Dahira-Bi"
+            className="w-14 h-14 mx-auto mb-2.5 rounded-xl bg-[#FAF8F3] p-1 object-contain shadow-sm"
+          />
+          <h1 className="font-display text-2xl font-bold">
+            <span>Dahira</span>
+            <span className="text-[#C9A227]">-Bi</span>
+          </h1>
+          <p className="text-sm text-white/85 mt-1">
+            {tab === 'login'
+              ? 'Accédez à l’espace de votre dahira.'
+              : 'Créez l’espace de votre dahira pour commencer immédiatement.'}
+          </p>
+        </div>
+
+        <div className="w-full max-w-md mx-auto flex-1 lg:flex-none flex flex-col lg:bg-white lg:border lg:border-[#E5E2D9] lg:rounded-2xl lg:shadow-sm lg:overflow-hidden">
+          {/* En-tête desktop épuré */}
+          <div className="hidden lg:block px-8 pt-8 pb-4">
+            <h1 className="font-display text-2xl font-bold text-[#181D16]">
               <span>Dahira</span>
               <span className="text-[#C9A227]">-Bi</span>
             </h1>
-            <p className="text-sm text-white/85 lg:text-[#404A3B] mt-1">
+            <p className="text-sm text-[#404A3B] mt-1">
               {tab === 'login'
                 ? 'Accédez à l’espace de votre dahira.'
                 : 'Créez l’espace de votre dahira pour commencer immédiatement.'}
@@ -136,7 +153,7 @@ export function AuthPage({ initialTab = 'login' }: { initialTab?: 'login' | 'reg
             </button>
           </div>
 
-          <div className="p-6 lg:px-8 lg:py-6 flex-1">
+          <div className="p-6 lg:px-8 lg:py-7">
             {retryCountdown > 0 && (
               <div className="mb-4 flex items-center gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm">
                 <Clock className="w-4 h-4 text-amber-700 shrink-0" />
@@ -165,8 +182,6 @@ export function AuthPage({ initialTab = 'login' }: { initialTab?: 'login' | 'reg
             )}
           </div>
         </div>
-
-        <AuthIllustrationPanel mode={tab} />
       </div>
     </div>
   );

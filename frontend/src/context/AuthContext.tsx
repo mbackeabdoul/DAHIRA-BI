@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { authApi } from '../api/auth.api';
-import { ApiError } from '../api/httpClient';
+import { ApiError, DAHIRA_SUSPENDED_EVENT } from '../api/httpClient';
 import { superAdminApi } from '../api/superAdmin.api';
 import type { AuthMeResponse, SuperAdminProfile } from '../api/types';
 import { clearAppCaches } from '../lib/cache';
@@ -79,6 +79,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void resolveCurrentSession(controller.signal);
     return () => controller.abort();
   }, [resolveCurrentSession]);
+
+  useEffect(() => {
+    function handleDahiraSuspended() {
+      queryClient.clear();
+      setState({ status: 'dahira_suspended' });
+    }
+    window.addEventListener(DAHIRA_SUSPENDED_EVENT, handleDahiraSuspended);
+    return () => window.removeEventListener(DAHIRA_SUSPENDED_EVENT, handleDahiraSuspended);
+  }, []);
 
   const refreshSession = useCallback(() => resolveCurrentSession(), [resolveCurrentSession]);
 
