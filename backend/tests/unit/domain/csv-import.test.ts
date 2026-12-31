@@ -62,6 +62,41 @@ describe('Domain: RFC 4180 CSV parser and members import validation (L2-11, L2-1
     expect(result.rows[5]?.errors.map((e) => e.code)).toContain('PHONE_ALREADY_EXISTS');
   });
 
+  it('m2: enforces max fullName length (150), rejects control characters in nom_complet, and validates ISO calendar dates strictly', () => {
+    const validName150 = 'A'.repeat(150);
+    const tooLongName151 = 'B'.repeat(151);
+    const csv = [
+      'nom_complet,telephone,date_adhesion',
+      `${validName150},771000001,2026-02-28T10:30:00Z`,
+      `${tooLongName151},771000002,2026-02-15`,
+      '"Moussa\tDiop",771000003,2026-02-15',
+      '"Fatou\nSall",771000004,2026-02-15',
+      '"Modou\x7FFall",771000005,2026-02-15',
+      'Date Iso Impossible,771000006,2026-02-30T00:00:00Z',
+    ].join('\n');
+
+    const result = parseAndValidateMembersCsv(csv);
+    expect(result.summary).toEqual({ totalRows: 6, validCount: 1, errorCount: 5 });
+
+    expect(result.rows[0]?.status).toBe('valid');
+    expect(result.rows[0]?.joinedAt?.toISOString()).toBe('2026-02-28T10:30:00.000Z');
+
+    expect(result.rows[1]?.status).toBe('error');
+    expect(result.rows[1]?.errors.map((e) => e.code)).toContain('INVALID_FULL_NAME');
+
+    expect(result.rows[2]?.status).toBe('error');
+    expect(result.rows[2]?.errors.map((e) => e.code)).toContain('INVALID_FULL_NAME');
+
+    expect(result.rows[3]?.status).toBe('error');
+    expect(result.rows[3]?.errors.map((e) => e.code)).toContain('INVALID_FULL_NAME');
+
+    expect(result.rows[4]?.status).toBe('error');
+    expect(result.rows[4]?.errors.map((e) => e.code)).toContain('INVALID_FULL_NAME');
+
+    expect(result.rows[5]?.status).toBe('error');
+    expect(result.rows[5]?.errors.map((e) => e.code)).toContain('INVALID_JOINED_AT');
+  });
+
   it('rejects empty files, binary content, unclosed quotes, missing required columns, and >500 rows with 400 INVALID_CSV', () => {
     const badInputs = [
       '',

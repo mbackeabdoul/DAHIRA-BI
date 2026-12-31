@@ -11,6 +11,10 @@ export function createCashRouter(
   const router = Router();
   const requireAuth = createRequireAuth(authService);
 
+  router.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   router.use(requireAuth, requireDahiraAccess());
 
   router.get('/summary', async (req, res, next) => {

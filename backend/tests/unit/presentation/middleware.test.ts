@@ -11,6 +11,7 @@ function makeReq(method: string, headers: Record<string, string | undefined> = {
   return {
     method,
     path: '/api/v1/test',
+    headers: lowerHeaders,
     get: (name: string) => lowerHeaders[name.toLowerCase()],
   } as unknown as Request;
 }
@@ -70,9 +71,40 @@ describe('Presentation: CSRF Origin/Referer guard', () => {
     guard(makeReq('GET', { Origin: 'https://other.example' }), {} as Response, next as NextFunction);
     expect(next).toHaveBeenCalledWith();
   });
+
+  it('m3: rejects mutating requests with Sec-Fetch-Site: cross-site (403 FORBIDDEN)', () => {
+    const next = vi.fn();
+    guard(
+      makeReq('POST', { 'Sec-Fetch-Site': 'cross-site' }),
+      {} as Response,
+      next as NextFunction,
+    );
+    const err = next.mock.calls[0]?.[0] as DomainError;
+    expect(err).toBeInstanceOf(DomainError);
+    expect(err.statusCode).toBe(403);
+    expect(err.code).toBe('FORBIDDEN');
+
+    // Safe GET with cross-site is still allowed
+    const nextGet = vi.fn();
+    guard(
+      makeReq('GET', { 'Sec-Fetch-Site': 'cross-site' }),
+      {} as Response,
+      nextGet as NextFunction,
+    );
+    expect(nextGet).toHaveBeenCalledWith();
+
+    // Mutating with same-origin is allowed
+    const nextSame = vi.fn();
+    guard(
+      makeReq('POST', { 'Sec-Fetch-Site': 'same-origin', Origin: 'http://localhost:5173' }),
+      {} as Response,
+      nextSame as NextFunction,
+    );
+    expect(nextSame).toHaveBeenCalledWith();
+  });
 });
 
-describe('Presentation: errorHandler JSON SyntaxError handling', () => {
+describe('Presentation: errorHandler JSON SyntaxError and PayloadTooLargeError handling', () => {
   it('returns 400 VALIDATION_ERROR on malformed JSON SyntaxError from express.json()', () => {
     const syntaxErr = Object.assign(new SyntaxError('Unexpected token } in JSON'), {
       status: 400,
@@ -90,5 +122,26 @@ describe('Presentation: errorHandler JSON SyntaxError handling', () => {
         code: 'VALIDATION_ERROR',
       }),
     );
+  });
+
+  it('m1: returns 413 INVALID_CSV on PayloadTooLargeError (status 413 or type entity.too.large)', () => {
+    for (const payloadErr of [
+      Object.assign(new Error('request entity too large'), { status: 413 }),
+      Object.assign(new Error('request entity too large'), { type: 'entity.too.large' }),
+    ]) {
+      const status = vi.fn().mockReturnThis();
+      const json = vi.fn().mockReturnThis();
+      const res = { status, json } as unknown as Response;
+
+      errorHandler(payloadErr, makeReq('POST'), res, vi.fn());
+
+      expect(status).toHaveBeenCalledWith(413);
+      expect(json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          code: 'INVALID_CSV',
+          message: expect.stringContaining('256 Ko'),
+        }),
+      );
+    }
   });
 });

@@ -254,15 +254,11 @@ export class SassService {
     const filteredRows = statusFilter
       ? allMemberRows.filter((row) => {
           if (row.memberStatus !== 'active') return false;
-          if (statusFilter === 'late') {
-            return row.monthStatus === 'late' || (isCurrentMonth && row.sassStatus === 'late');
-          }
-          if (statusFilter === 'pending') {
-            return (
-              row.monthStatus === 'pending' && !(isCurrentMonth && row.sassStatus === 'late')
-            );
-          }
-          return row.monthStatus === statusFilter;
+          const effectiveMonthStatus: SassMonthStatus | null =
+            row.monthStatus === 'pending' && isCurrentMonth && row.sassStatus === 'late'
+              ? 'late'
+              : row.monthStatus;
+          return effectiveMonthStatus === statusFilter;
         })
       : allMemberRows;
 

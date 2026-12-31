@@ -15,7 +15,10 @@ import { ApiError } from '../../../api/httpClient';
 import { membersApi } from '../../../api/members.api';
 import type { CsvConfirmResponse, CsvPreviewResponse } from '../../../api/types';
 import { formatDateFr } from '../../../lib/format';
+import { SASS_QUERY_KEY } from '../../sass/hooks/useSass';
 import { MEMBERS_QUERY_KEY } from '../hooks/useMembers';
+
+const MAX_CSV_FILE_BYTES = 256 * 1024;
 
 interface MembersCsvImportModalProps {
   onClose: () => void;
@@ -50,6 +53,7 @@ export function MembersCsvImportModal({ onClose }: MembersCsvImportModalProps) {
     mutationFn: (content: string) => membersApi.confirmCsvImport(content),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: SASS_QUERY_KEY });
     },
   });
 
@@ -103,6 +107,12 @@ export function MembersCsvImportModal({ onClose }: MembersCsvImportModalProps) {
   async function handleFileSelected(file: File | null) {
     if (!file) return;
     setError(null);
+    if (file.size > MAX_CSV_FILE_BYTES) {
+      setFileName(null);
+      setCsvContent('');
+      setError('Le fichier dépasse la taille maximale autorisée (256 Ko).');
+      return;
+    }
     setFileName(file.name);
     try {
       const text = await file.text();
@@ -116,6 +126,10 @@ export function MembersCsvImportModal({ onClose }: MembersCsvImportModalProps) {
     setError(null);
     if (!csvContent.trim()) {
       setError('Veuillez choisir un fichier CSV ou coller son contenu.');
+      return;
+    }
+    if (new Blob([csvContent]).size > MAX_CSV_FILE_BYTES) {
+      setError('Le contenu CSV dépasse la taille maximale autorisée (256 Ko).');
       return;
     }
 

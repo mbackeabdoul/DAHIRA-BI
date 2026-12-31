@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ApiError } from '../api/httpClient';
+import { ApiError, httpClient } from '../api/httpClient';
 import { cashApi } from '../api/cash.api';
 import { membersApi } from '../api/members.api';
 import { sassApi } from '../api/sass.api';
@@ -19,9 +19,16 @@ import { AppShell } from '../components/AppShell';
 import { MemberCashSummaryCard } from '../features/cash/components/MemberCashSummaryCard';
 import { CashPage } from '../features/cash/pages/CashPage';
 import { MembersCsvImportModal } from '../features/members/components/MembersCsvImportModal';
+import {
+  useCreateMember,
+  useUpdateMember,
+  useUpdateMemberStatus,
+} from '../features/members/hooks/useMembers';
 import { MembersPage } from '../features/members/pages/MembersPage';
 import { MySpacePage } from '../features/members/pages/MySpacePage';
+import { SASS_QUERY_KEY } from '../features/sass/hooks/useSass';
 import { SassPage } from '../features/sass/pages/SassPage';
+import { getCurrentYearMonth } from '../lib/format';
 
 function createTestQueryClient() {
   return new QueryClient({
@@ -732,5 +739,244 @@ describe('Frontend TDD — Lot 2 : Caisse immuable, Sass mensuel, Import CSV & E
     await userEvent.click(importBtn);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/Importer des membres \(CSV\)/i)).toBeInTheDocument();
+  });
+
+  it('M1: membersApi passes 60s timeout on previewCsvImport/confirmCsvImport and modal rejects files > 256 Ko before upload', async () => {
+    const postSpy = vi.spyOn(httpClient, 'post').mockResolvedValue({ data: {} });
+
+    await membersApi.previewCsvImport('nom_complet,telephone\nA,771234567');
+    await membersApi.confirmCsvImport('nom_complet,telephone\nA,771234567');
+
+    expect(postSpy).toHaveBeenNthCalledWith(
+      1,
+      '/members/import/preview',
+      { csvContent: 'nom_complet,telephone\nA,771234567' },
+      { timeout: 60_000 },
+    );
+    expect(postSpy).toHaveBeenNthCalledWith(
+      2,
+      '/members/import/confirm',
+      { csvContent: 'nom_complet,telephone\nA,771234567' },
+      { timeout: 60_000 },
+    );
+
+    const previewApiSpy = vi.spyOn(membersApi, 'previewCsvImport');
+    renderWithQuery(<MembersCsvImportModal onClose={vi.fn()} />);
+
+    const fileInput = screen.getByLabelText(/Choisir un fichier CSV/i);
+    const oversizedBytes = new Uint8Array(256 * 1024 + 10).fill(65);
+    const bigFile = new File([oversizedBytes], 'trop-gros.csv', { type: 'text/csv' });
+
+    await userEvent.upload(fileInput, bigFile);
+
+    await waitFor(() => {
+      expect(screen.getByText(/256 Ko/i)).toBeInTheDocument();
+    });
+    expect(previewApiSpy).not.toHaveBeenCalled();
+  });
+
+  it('M2: SassPage keeps exempt/up_to_date month badge when member has arrears on other months and displays discreet arrears subtext', async () => {
+    const currentMonth = getCurrentYearMonth();
+    const overviewWithArrears: SassOverviewResponse = {
+      ...sampleSassOverview,
+      month: currentMonth,
+      members: [
+        {
+          memberId: 'm-exempt-arrears',
+          fullName: 'Awa Exoneree',
+          memberNumber: 'DH-010',
+          memberStatus: 'active',
+          monthStatus: 'exempt',
+          sassStatus: 'late',
+          expectedAmount: 0,
+          paidAmount: 0,
+          remainingAmount: 0,
+          unpaidDueMonthsCount: 3,
+          exemptionId: 'ex-10',
+          exemptionReason: 'Soutien social',
+        },
+        {
+          memberId: 'm-uptodate-arrears',
+          fullName: 'Modou A Jour Mois',
+          memberNumber: 'DH-011',
+          memberStatus: 'active',
+          monthStatus: 'up_to_date',
+          sassStatus: 'late',
+          expectedAmount: 2000,
+          paidAmount: 2000,
+          remainingAmount: 0,
+          unpaidDueMonthsCount: 2,
+          exemptionId: null,
+          exemptionReason: null,
+        },
+        {
+          memberId: 'm-pending-late',
+          fullName: 'Cheikh En Retard Global',
+          memberNumber: 'DH-012',
+          memberStatus: 'active',
+          monthStatus: 'pending',
+          sassStatus: 'late',
+          expectedAmount: 2000,
+          paidAmount: 0,
+          remainingAmount: 2000,
+          unpaidDueMonthsCount: 2,
+          exemptionId: null,
+          exemptionReason: null,
+        },
+      ],
+    };
+
+    vi.spyOn(sassApi, 'getOverview').mockResolvedValue(overviewWithArrears);
+
+    renderWithQuery(<SassPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('sass-row-m-exempt-arrears')).toBeInTheDocument();
+    });
+
+    const exemptRow = screen.getByTestId('sass-row-m-exempt-arrears');
+    expect(within(exemptRow).getByText('Exonéré')).toBeInTheDocument();
+    expect(within(exemptRow).queryByText(/En retard de cotisation/i)).not.toBeInTheDocument();
+    expect(within(exemptRow).getByText(/3 mois d’arriérés/i)).toBeInTheDocument();
+
+    const upToDateRow = screen.getByTestId('sass-row-m-uptodate-arrears');
+    expect(within(upToDateRow).getByText('À jour')).toBeInTheDocument();
+    expect(within(upToDateRow).queryByText(/En retard de cotisation/i)).not.toBeInTheDocument();
+    expect(within(upToDateRow).getByText(/2 mois d’arriérés/i)).toBeInTheDocument();
+
+    const pendingLateRow = screen.getByTestId('sass-row-m-pending-late');
+    expect(within(pendingLateRow).getByText(/En retard de cotisation/i)).toBeInTheDocument();
+  });
+
+  it('ANO-QA-01: Member mutations (create, update, status, CSV confirm) invalidate SASS_QUERY_KEY alongside MEMBERS_QUERY_KEY', async () => {
+    const qc = createTestQueryClient();
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
+
+    const fakeMember = {
+      id: 'm-1',
+      fullName: 'Membre Cache',
+      phone: '771112233',
+      memberNumber: 'DH-001',
+      joinedAt: '2026-01-01T00:00:00.000Z',
+      status: 'active' as const,
+      accountType: 'member' as const,
+      roles: [],
+    };
+    vi.spyOn(membersApi, 'create').mockResolvedValue({
+      member: fakeMember,
+      temporaryPassword: 'TempPassword123!',
+    });
+    vi.spyOn(membersApi, 'update').mockResolvedValue(fakeMember);
+    vi.spyOn(membersApi, 'updateStatus').mockResolvedValue({
+      ...fakeMember,
+      status: 'disabled',
+    });
+
+    function MutationsHarness() {
+      const createMut = useCreateMember();
+      const updateMut = useUpdateMember();
+      const statusMut = useUpdateMemberStatus();
+      return (
+        <div>
+          <button
+            type="button"
+            onClick={() =>
+              void createMut.mutateAsync({ fullName: 'Membre Cache', phone: '771112233' })
+            }
+          >
+            TriggerCreate
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void updateMut.mutateAsync({ memberId: 'm-1', payload: { fullName: 'Updated' } })
+            }
+          >
+            TriggerUpdate
+          </button>
+          <button
+            type="button"
+            onClick={() => void statusMut.mutateAsync({ memberId: 'm-1', status: 'disabled' })}
+          >
+            TriggerStatus
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <MutationsHarness />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'TriggerCreate' }));
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SASS_QUERY_KEY });
+    });
+
+    invalidateSpy.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'TriggerUpdate' }));
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SASS_QUERY_KEY });
+    });
+
+    invalidateSpy.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'TriggerStatus' }));
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SASS_QUERY_KEY });
+    });
+
+    // Also verify CSV confirm invalidates SASS_QUERY_KEY
+    invalidateSpy.mockClear();
+    vi.spyOn(membersApi, 'previewCsvImport').mockResolvedValue({
+      summary: { totalRows: 1, validCount: 1, errorCount: 0 },
+      rows: [
+        {
+          rowNumber: 2,
+          fullName: 'Fatou Cache',
+          phone: '771112244',
+          normalizedPhone: '771112244',
+          joinedAt: null,
+          status: 'valid',
+          errors: [],
+        },
+      ],
+    });
+    vi.spyOn(membersApi, 'confirmCsvImport').mockResolvedValue({
+      summary: { totalRows: 1, createdCount: 1, skippedCount: 0 },
+      created: [
+        {
+          rowNumber: 2,
+          member: { ...fakeMember, id: 'm-csv-1', fullName: 'Fatou Cache', phone: '771112244' },
+          temporaryPassword: 'CsvTempPassword123!',
+        },
+      ],
+      skipped: [],
+    });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <MembersCsvImportModal onClose={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.type(
+      screen.getByLabelText(/Coller le contenu CSV/i),
+      'nom_complet,telephone\nFatou Cache,771112244',
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Analyser et prévisualiser/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Confirmer l’import \(1 membre\)/i })).toBeEnabled();
+    });
+    await userEvent.click(screen.getByRole('button', { name: /Confirmer l’import \(1 membre\)/i }));
+
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SASS_QUERY_KEY });
+    });
   });
 });

@@ -95,44 +95,75 @@ export class MembersImportService {
       );
     }
 
-    const created: CsvImportCreatedItem[] = [];
+    const preparedRows: Array<{
+      rowNumber: number;
+      fullName: string;
+      rawPhone: string;
+      phone: string;
+      temporaryPassword: string;
+      passwordHash: string;
+      joinedAt: Date;
+    }> = [];
 
     for (const row of validRows) {
       const temporaryPassword = generateTemporaryPassword();
       const passwordHash = await hashPassword(temporaryPassword);
+      preparedRows.push({
+        rowNumber: row.rowNumber,
+        fullName: row.fullName,
+        rawPhone: row.phone,
+        phone: row.normalizedPhone!,
+        temporaryPassword,
+        passwordHash,
+        joinedAt: row.joinedAt ?? now,
+      });
+    }
 
-      try {
-        const member = await this.repo.createMember({
-          dahiraId: actor.dahiraId!,
-          fullName: row.fullName,
-          phone: row.normalizedPhone!,
-          passwordHash,
-          joinedAt: row.joinedAt ?? now,
-        });
-        created.push({
+    const batchResult = await this.repo.createMembersBatch({
+      dahiraId: actor.dahiraId!,
+      rows: preparedRows.map((row) => ({
+        rowNumber: row.rowNumber,
+        fullName: row.fullName,
+        phone: row.phone,
+        passwordHash: row.passwordHash,
+        joinedAt: row.joinedAt,
+      })),
+    });
+
+    const preparedByRowNumber = new Map(preparedRows.map((row) => [row.rowNumber, row]));
+    const createdRowNumbers = new Set<number>();
+    const created: CsvImportCreatedItem[] = [];
+
+    for (const item of batchResult.created) {
+      const prepared = preparedByRowNumber.get(item.rowNumber);
+      if (!prepared) continue;
+      createdRowNumbers.add(item.rowNumber);
+      created.push({
+        rowNumber: item.rowNumber,
+        member: item.member,
+        temporaryPassword: prepared.temporaryPassword,
+      });
+    }
+
+    const skippedPhonesSet = new Set(batchResult.skippedPhones);
+    for (const row of preparedRows) {
+      if (createdRowNumbers.has(row.rowNumber)) continue;
+      if (skippedPhonesSet.has(row.phone)) {
+        skipped.push({
           rowNumber: row.rowNumber,
-          member,
-          temporaryPassword,
+          fullName: row.fullName,
+          phone: row.rawPhone,
+          errors: [
+            {
+              code: 'PHONE_ALREADY_EXISTS',
+              message: 'Ce numéro de téléphone est déjà associé à un compte.',
+            },
+          ],
         });
-      } catch (error) {
-        if (error instanceof DomainError && error.code === 'PHONE_ALREADY_EXISTS') {
-          skipped.push({
-            rowNumber: row.rowNumber,
-            fullName: row.fullName,
-            phone: row.phone,
-            errors: [
-              {
-                code: 'PHONE_ALREADY_EXISTS',
-                message: 'Ce numéro de téléphone est déjà associé à un compte.',
-              },
-            ],
-          });
-          continue;
-        }
-        throw error;
       }
     }
 
+    created.sort((a, b) => a.rowNumber - b.rowNumber);
     skipped.sort((a, b) => a.rowNumber - b.rowNumber);
 
     if (created.length === 0) {

@@ -301,6 +301,7 @@ export interface CancelCashEntryResponse {
 
 export type CsvRowErrorCode =
   | 'EMPTY_FULL_NAME'
+  | 'INVALID_FULL_NAME'
   | 'INVALID_PHONE'
   | 'INVALID_JOINED_AT'
   | 'DUPLICATE_IN_FILE'

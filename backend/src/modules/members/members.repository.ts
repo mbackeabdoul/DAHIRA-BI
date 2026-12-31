@@ -16,6 +16,19 @@ export interface MemberTargetRecord {
   accountType: 'dieuwrigne' | 'member';
 }
 
+export interface CreateMemberBatchRowInput {
+  rowNumber: number;
+  fullName: string;
+  phone: string;
+  passwordHash: string;
+  joinedAt: Date;
+}
+
+export interface CreateMembersBatchResult {
+  created: Array<{ rowNumber: number; member: MemberDto }>;
+  skippedPhones: string[];
+}
+
 export interface MembersRepository {
   findManyByDahira(
     dahiraId: string,
@@ -33,6 +46,10 @@ export interface MembersRepository {
     passwordHash: string;
     joinedAt: Date;
   }): Promise<MemberDto>;
+  createMembersBatch(input: {
+    dahiraId: string;
+    rows: CreateMemberBatchRowInput[];
+  }): Promise<CreateMembersBatchResult>;
   updateMember(input: {
     memberId: string;
     accountId: string;

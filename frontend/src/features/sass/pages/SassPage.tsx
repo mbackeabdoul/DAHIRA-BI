@@ -34,7 +34,8 @@ const STATUS_FILTERS: Array<{ value: 'all' | SassMonthStatus; label: string }> =
 
 export function SassPage() {
   const monthInputId = useId();
-  const [month, setMonth] = useState(getCurrentYearMonth);
+  const currentMonth = getCurrentYearMonth();
+  const [month, setMonth] = useState(currentMonth);
   const [statusFilter, setStatusFilter] = useState<'all' | SassMonthStatus>('all');
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -340,7 +341,9 @@ export function SassPage() {
                   {members.map((m) => {
                     const isDisabled = m.memberStatus === 'disabled';
                     const effectiveStatus =
-                      m.monthStatus === 'late' || m.sassStatus === 'late'
+                      m.monthStatus === 'pending' &&
+                      month === currentMonth &&
+                      m.sassStatus === 'late'
                         ? 'late'
                         : m.monthStatus;
 
@@ -360,10 +363,20 @@ export function SassPage() {
                               status={effectiveStatus}
                               memberStatus={m.memberStatus}
                             />
-                            {!isDisabled && m.unpaidDueMonthsCount > 0 && (
-                              <p className="text-[11px] text-[#707A6A]">
-                                {m.unpaidDueMonthsCount} mois échu(s) impayé(s)
+                            {!isDisabled &&
+                            m.sassStatus === 'late' &&
+                            effectiveStatus !== 'late' &&
+                            m.unpaidDueMonthsCount > 0 ? (
+                              <p className="text-[11px] text-[#B91C1C]">
+                                {m.unpaidDueMonthsCount} mois d’arriérés
                               </p>
+                            ) : (
+                              !isDisabled &&
+                              m.unpaidDueMonthsCount > 0 && (
+                                <p className="text-[11px] text-[#707A6A]">
+                                  {m.unpaidDueMonthsCount} mois échu(s) impayé(s)
+                                </p>
+                              )
                             )}
                             {m.exemptionReason && (
                               <p className="text-[11px] text-[#707A6A]">
@@ -444,7 +457,9 @@ export function SassPage() {
               {members.map((m) => {
                 const isDisabled = m.memberStatus === 'disabled';
                 const effectiveStatus =
-                  m.monthStatus === 'late' || m.sassStatus === 'late'
+                  m.monthStatus === 'pending' &&
+                  month === currentMonth &&
+                  m.sassStatus === 'late'
                     ? 'late'
                     : m.monthStatus;
 
@@ -458,7 +473,17 @@ export function SassPage() {
                         <p className="font-semibold text-[#181D16]">{m.fullName}</p>
                         <p className="text-xs text-[#707A6A]">{m.memberNumber}</p>
                       </div>
-                      <SassStatusBadge status={effectiveStatus} memberStatus={m.memberStatus} />
+                      <div className="text-right space-y-0.5">
+                        <SassStatusBadge status={effectiveStatus} memberStatus={m.memberStatus} />
+                        {!isDisabled &&
+                          m.sassStatus === 'late' &&
+                          effectiveStatus !== 'late' &&
+                          m.unpaidDueMonthsCount > 0 && (
+                            <p className="text-[11px] text-[#B91C1C]">
+                              {m.unpaidDueMonthsCount} mois d’arriérés
+                            </p>
+                          )}
+                      </div>
                     </div>
 
                     {!isDisabled && (

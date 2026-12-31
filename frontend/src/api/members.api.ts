@@ -56,16 +56,20 @@ export const membersApi = {
   },
 
   async previewCsvImport(csvContent: string): Promise<CsvPreviewResponse> {
-    const { data } = await httpClient.post<CsvPreviewResponse>('/members/import/preview', {
-      csvContent,
-    });
+    const { data } = await httpClient.post<CsvPreviewResponse>(
+      '/members/import/preview',
+      { csvContent },
+      { timeout: 60_000 },
+    );
     return data;
   },
 
   async confirmCsvImport(csvContent: string): Promise<CsvConfirmResponse> {
-    const { data } = await httpClient.post<CsvConfirmResponse>('/members/import/confirm', {
-      csvContent,
-    });
+    const { data } = await httpClient.post<CsvConfirmResponse>(
+      '/members/import/confirm',
+      { csvContent },
+      { timeout: 60_000 },
+    );
     return data;
   },
 };

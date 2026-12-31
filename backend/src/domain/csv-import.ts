@@ -2,12 +2,14 @@ import { DomainError } from './access-control.js';
 import { isValidPhone, normalizePhone } from './phone.js';
 
 export const MAX_CSV_ROWS = 500;
+export const MAX_CSV_FULL_NAME_LENGTH = 150;
 
 export const CSV_TEMPLATE_CONTENT =
   'nom_complet,telephone,date_adhesion\nAminata Diallo,771234567,2026-01-15\n';
 
 export type CsvRowErrorCode =
   | 'EMPTY_FULL_NAME'
+  | 'INVALID_FULL_NAME'
   | 'INVALID_PHONE'
   | 'INVALID_JOINED_AT'
   | 'DUPLICATE_IN_FILE'
@@ -128,6 +130,18 @@ function parseRfc4180Rows(content: string, delimiter: ',' | ';'): string[][] {
   return rows;
 }
 
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return (
+    d.getUTCFullYear() === year &&
+    d.getUTCMonth() === month - 1 &&
+    d.getUTCDate() === day
+  );
+}
+
 function parseJoinedAtValue(raw: string): Date | null {
   const trimmed = raw.trim();
   const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
@@ -135,18 +149,20 @@ function parseJoinedAtValue(raw: string): Date | null {
     const year = Number.parseInt(dateOnlyMatch[1]!, 10);
     const month = Number.parseInt(dateOnlyMatch[2]!, 10);
     const day = Number.parseInt(dateOnlyMatch[3]!, 10);
-    const d = new Date(Date.UTC(year, month - 1, day));
-    if (
-      d.getUTCFullYear() === year &&
-      d.getUTCMonth() === month - 1 &&
-      d.getUTCDate() === day
-    ) {
-      return d;
+    if (isValidCalendarDate(year, month, day)) {
+      return new Date(Date.UTC(year, month - 1, day));
     }
     return null;
   }
 
-  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})T/.exec(trimmed);
+  if (isoMatch) {
+    const year = Number.parseInt(isoMatch[1]!, 10);
+    const month = Number.parseInt(isoMatch[2]!, 10);
+    const day = Number.parseInt(isoMatch[3]!, 10);
+    if (!isValidCalendarDate(year, month, day)) {
+      return null;
+    }
     const parsed = new Date(trimmed);
     if (!Number.isNaN(parsed.getTime())) {
       return parsed;
@@ -225,7 +241,8 @@ export function parseAndValidateMembersCsv(
   let errorCount = 0;
 
   for (const row of dataRows) {
-    const rawName = (row.cells[fullNameCol] ?? '').trim();
+    const rawNameCell = row.cells[fullNameCol] ?? '';
+    const rawName = rawNameCell.trim();
     const rawPhone = (row.cells[phoneCol] ?? '').trim();
     const rawJoinedAt = joinedAtCol !== -1 ? (row.cells[joinedAtCol] ?? '').trim() : '';
 
@@ -235,6 +252,16 @@ export function parseAndValidateMembersCsv(
       errors.push({
         code: 'EMPTY_FULL_NAME',
         message: 'Le nom complet est obligatoire.',
+      });
+    } else if (rawName.length > MAX_CSV_FULL_NAME_LENGTH) {
+      errors.push({
+        code: 'INVALID_FULL_NAME',
+        message: `Le nom complet ne peut pas dépasser ${MAX_CSV_FULL_NAME_LENGTH} caractères.`,
+      });
+    } else if (/[\r\n\t\x00-\x1F\x7F]/.test(rawNameCell)) {
+      errors.push({
+        code: 'INVALID_FULL_NAME',
+        message: 'Le nom complet contient des caractères de contrôle non autorisés.',
       });
     }
 

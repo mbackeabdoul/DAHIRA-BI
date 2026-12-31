@@ -288,6 +288,15 @@ describe.skipIf(!testDbUrl)(
       expect(disabledPay.status).toBe(400);
       expect(disabledPay.body.code).toBe('MEMBER_DISABLED');
 
+      // m4: Disabled member exemption -> 400 MEMBER_DISABLED (RM-13)
+      const disabledExemption = await chefA.post('/api/v1/sass/exemptions').send({
+        memberId: m4.memberId,
+        months: [currentMonth],
+        reason: 'Test membre desactive',
+      });
+      expect(disabledExemption.status).toBe(400);
+      expect(disabledExemption.body.code).toBe('MEMBER_DISABLED');
+
       // Advance/arrears allocation: paying 5000 for m1 allocates 2000 to M-1, 2000 to M, 1000 to M+1
       const pay5000 = await chefA.post('/api/v1/sass/payments').send({
         memberId: m1.memberId,
@@ -365,16 +374,50 @@ describe.skipIf(!testDbUrl)(
       expect(dupEx.status).toBe(409);
       expect(dupEx.body.code).toBe('EXEMPTION_ALREADY_EXISTS');
 
-      // Overview filtering & separation of disabled vs late (L2-04, Q5)
+      // Overview filtering & separation of disabled vs late (L2-04, Q5) + S2 Cache-Control: no-store
       const overviewLate = await chefA.get(
         `/api/v1/sass/overview?month=${currentMonth}&status=late`,
       );
       expect(overviewLate.status).toBe(200);
+      expect(overviewLate.headers['cache-control']).toBe('no-store');
       expect(overviewLate.body.summary.disabledMembersCount).toBe(1);
       expect(overviewLate.body.summary.exemptCount).toBe(1);
       expect(overviewLate.body.members.some((m: { memberId: string }) => m.memberId === m2.memberId)).toBe(true);
       // Disabled member must NOT appear under status=late
       expect(overviewLate.body.members.some((m: { memberId: string }) => m.memberId === m4.memberId)).toBe(false);
+      // M2: summary.lateCount must strictly match the number of rows returned by ?status=late
+      expect(overviewLate.body.members).toHaveLength(overviewLate.body.summary.lateCount);
+
+      // M2: Exempting a member with arrears (m2) on currentMonth removes them from ?status=late and places them in ?status=exempt
+      const m2ExemptRes = await chefA.post('/api/v1/sass/exemptions').send({
+        memberId: m2.memberId,
+        months: [currentMonth],
+        reason: 'Exonération mois courant',
+      });
+      expect(m2ExemptRes.status).toBe(201);
+      const m2ExId = m2ExemptRes.body.exemptions[0].id as string;
+
+      const overviewLateAfterEx = await chefA.get(
+        `/api/v1/sass/overview?month=${currentMonth}&status=late`,
+      );
+      expect(overviewLateAfterEx.status).toBe(200);
+      expect(
+        overviewLateAfterEx.body.members.some((m: { memberId: string }) => m.memberId === m2.memberId),
+      ).toBe(false);
+      expect(overviewLateAfterEx.body.members).toHaveLength(
+        overviewLateAfterEx.body.summary.lateCount,
+      );
+
+      const overviewExemptAfterEx = await chefA.get(
+        `/api/v1/sass/overview?month=${currentMonth}&status=exempt`,
+      );
+      expect(overviewExemptAfterEx.status).toBe(200);
+      expect(
+        overviewExemptAfterEx.body.members.some(
+          (m: { memberId: string }) => m.memberId === m2.memberId,
+        ),
+      ).toBe(true);
+      await chefA.delete(`/api/v1/sass/exemptions/${m2ExId}`);
 
       // Lift exemption on mPlus1 -> 204
       const delEx = await chefA.delete(`/api/v1/sass/exemptions/${exIdToDelete}`);
@@ -416,6 +459,30 @@ describe.skipIf(!testDbUrl)(
       expect(sassPay.status).toBe(201);
       const sassCashEntryId = sassPay.body.cashEntry.id as string;
 
+      // m4 / RM-07: Invalid amounts (0, negative, decimal) & empty label/category rejected on /cash/entries/in and /cash/entries/out
+      for (const badIn of [
+        { amount: 0, label: 'Don nul', receiptReference: 'REC-BAD-IN-1' },
+        { amount: -100, label: 'Don negatif', receiptReference: 'REC-BAD-IN-2' },
+        { amount: 150.5, label: 'Don decimal', receiptReference: 'REC-BAD-IN-3' },
+        { amount: 1000, label: '   ', receiptReference: 'REC-BAD-IN-4' },
+      ]) {
+        const res = await chef.post('/api/v1/cash/entries/in').send(badIn);
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+      }
+
+      for (const badOut of [
+        { amount: 0, category: 'supplies', label: 'Dep nulle', receiptReference: 'DEP-BAD-1' },
+        { amount: -50, category: 'supplies', label: 'Dep neg', receiptReference: 'DEP-BAD-2' },
+        { amount: 99.9, category: 'supplies', label: 'Dep dec', receiptReference: 'DEP-BAD-3' },
+        { amount: 500, category: '', label: 'Cat vide', receiptReference: 'DEP-BAD-4' },
+        { amount: 500, category: 'supplies', label: '   ', receiptReference: 'DEP-BAD-5' },
+      ]) {
+        const res = await chef.post('/api/v1/cash/entries/out').send(badOut);
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+      }
+
       // Manual in (10000 FCFA) -> balance 12000
       const manualIn = await chef.post('/api/v1/cash/entries/in').send({
         amount: 10000,
@@ -423,6 +490,7 @@ describe.skipIf(!testDbUrl)(
         receiptReference: 'REC-MAN-01',
       });
       expect(manualIn.status).toBe(201);
+      expect(manualIn.headers['cache-control']).toBe('no-store');
       expect(manualIn.body.balance).toBe(12000);
       const manualEntryId = manualIn.body.entry.id as string;
 
@@ -461,9 +529,10 @@ describe.skipIf(!testDbUrl)(
       expect(simpleDelete.status).toBe(403);
       expect(simpleDelete.body.code).toBe('FORBIDDEN');
 
-      // Q2: Simple member sees ONLY aggregated summary (no names, no receipts, no entries)
+      // Q2: Simple member sees ONLY aggregated summary (no names, no receipts, no entries) + S2 Cache-Control: no-store
       const summaryRes = await simple.agent.get('/api/v1/cash/summary');
       expect(summaryRes.status).toBe(200);
+      expect(summaryRes.headers['cache-control']).toBe('no-store');
       expect(Object.keys(summaryRes.body).sort()).toEqual([
         'balance',
         'month',
@@ -543,6 +612,16 @@ describe.skipIf(!testDbUrl)(
       expect(journal.body.entries).toHaveLength(1);
       expect(journal.body.entries[0].reversalOfEntryId).toBe(sassCashEntryId);
       expect(chefMemberId).toBeTruthy();
+
+      // m4: Expense exactly equal to remaining balance (6000 FCFA) leaves balance === 0
+      const exactZeroExp = await chef.post('/api/v1/cash/entries/out').send({
+        amount: 6000,
+        category: 'other',
+        label: 'Solde exact à zéro',
+        receiptReference: 'DEP-EXACT-ZERO',
+      });
+      expect(exactZeroExp.status).toBe(201);
+      expect(exactZeroExp.body.balance).toBe(0);
     });
 
     it('Concurrency (PostgreSQL pg_advisory_xact_lock): RM-11 concurrent expenses never go negative and RM-10 concurrent cancellations allow strictly one reversal', async () => {
@@ -886,6 +965,65 @@ describe.skipIf(!testDbUrl)(
         expect(res.status).toBe(403);
         expect(res.body.code).toBe('DAHIRA_SUSPENDED');
       }
+    });
+
+    it('m1 & m3: Rejects CSRF Origin / Sec-Fetch-Site: cross-site (403 FORBIDDEN) and oversized CSV >256kb (413 INVALID_CSV)', async () => {
+      const { agent: chef } = await registerDahira({
+        name: 'Dahira CSRF',
+        city: 'Dakar',
+        fullName: 'Chef CSRF',
+        phone: '771700001',
+        ip: '198.51.100.7',
+      });
+
+      const badOriginCsv = await chef
+        .post('/api/v1/members/import/confirm')
+        .set('Origin', 'https://attacker.example')
+        .set('Content-Type', 'text/csv')
+        .send('nom_complet,telephone\nVictime,771700010');
+      expect(badOriginCsv.status).toBe(403);
+      expect(badOriginCsv.body.code).toBe('FORBIDDEN');
+
+      const crossSiteCsv = await chef
+        .post('/api/v1/members/import/confirm')
+        .set('Sec-Fetch-Site', 'cross-site')
+        .set('Content-Type', 'text/csv')
+        .send('nom_complet,telephone\nVictime,771700010');
+      expect(crossSiteCsv.status).toBe(403);
+      expect(crossSiteCsv.body.code).toBe('FORBIDDEN');
+
+      const badOriginCashOut = await chef
+        .post('/api/v1/cash/entries/out')
+        .set('Origin', 'https://attacker.example')
+        .send({
+          amount: 1000,
+          category: 'other',
+          label: 'CSRF out',
+          receiptReference: 'DEP-CSRF-1',
+        });
+      expect(badOriginCashOut.status).toBe(403);
+      expect(badOriginCashOut.body.code).toBe('FORBIDDEN');
+
+      const crossSiteCashOut = await chef
+        .post('/api/v1/cash/entries/out')
+        .set('Sec-Fetch-Site', 'cross-site')
+        .send({
+          amount: 1000,
+          category: 'other',
+          label: 'CSRF out 2',
+          receiptReference: 'DEP-CSRF-2',
+        });
+      expect(crossSiteCashOut.status).toBe(403);
+      expect(crossSiteCashOut.body.code).toBe('FORBIDDEN');
+
+      // m1: > 256 Ko payload -> 413 INVALID_CSV
+      const oversizedCsv = 'nom_complet,telephone\n' + 'A'.repeat(270 * 1024);
+      const tooLargeRes = await chef
+        .post('/api/v1/members/import/preview')
+        .set('Content-Type', 'text/csv')
+        .send(oversizedCsv);
+      expect(tooLargeRes.status).toBe(413);
+      expect(tooLargeRes.body.code).toBe('INVALID_CSV');
     });
   },
 );

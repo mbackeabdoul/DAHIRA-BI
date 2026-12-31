@@ -2,6 +2,8 @@ import type { PrismaClient } from '@prisma/client';
 import { DomainError } from '../../domain/access-control.js';
 import { isPrismaUniqueTarget } from '../auth/prisma-auth.repository.js';
 import type {
+  CreateMemberBatchRowInput,
+  CreateMembersBatchResult,
   MemberDto,
   MembersRepository,
   MemberTargetRecord,
@@ -123,6 +125,7 @@ export class PrismaMembersRepository implements MembersRepository {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         const created = await this.prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('members'), hashtext(${input.dahiraId}))`;
           const existingNumbers = await tx.member.findMany({
             where: { dahiraId: input.dahiraId },
             select: { memberNumber: true },
@@ -180,6 +183,98 @@ export class PrismaMembersRepository implements MembersRepository {
       }
     }
     throw new DomainError(500, 'INTERNAL_ERROR', 'Impossible de générer un numéro de membre unique.');
+  }
+
+  async createMembersBatch(input: {
+    dahiraId: string;
+    rows: CreateMemberBatchRowInput[];
+  }): Promise<CreateMembersBatchResult> {
+    if (input.rows.length === 0) {
+      return { created: [], skippedPhones: [] };
+    }
+
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await this.prisma.$transaction(
+          async (tx) => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('members'), hashtext(${input.dahiraId}))`;
+
+            const existingNumbers = await tx.member.findMany({
+              where: { dahiraId: input.dahiraId },
+              select: { memberNumber: true },
+            });
+            let maxNum = 0;
+            for (const row of existingNumbers) {
+              const match = /^DH-(\d+)$/.exec(row.memberNumber);
+              if (match) {
+                const n = Number.parseInt(match[1]!, 10);
+                if (n > maxNum) maxNum = n;
+              }
+            }
+
+            const candidatePhones = Array.from(new Set(input.rows.map((r) => r.phone)));
+            const existingAccounts = await tx.account.findMany({
+              where: { phone: { in: candidatePhones } },
+              select: { phone: true },
+            });
+            const existingPhonesSet = new Set(existingAccounts.map((a) => a.phone));
+            const seenInBatch = new Set<string>();
+            const skippedPhones: string[] = [];
+            const created: Array<{ rowNumber: number; member: MemberDto }> = [];
+
+            for (const row of input.rows) {
+              if (existingPhonesSet.has(row.phone) || seenInBatch.has(row.phone)) {
+                skippedPhones.push(row.phone);
+                continue;
+              }
+              seenInBatch.add(row.phone);
+              maxNum += 1;
+              const nextNumber = `DH-${String(maxNum).padStart(3, '0')}`;
+
+              const account = await tx.account.create({
+                data: {
+                  dahiraId: input.dahiraId,
+                  accountType: 'member',
+                  fullName: row.fullName,
+                  phone: row.phone,
+                  passwordHash: row.passwordHash,
+                  mustChangePassword: true,
+                  isActive: true,
+                },
+              });
+
+              const member = await tx.member.create({
+                data: {
+                  dahiraId: input.dahiraId,
+                  accountId: account.id,
+                  memberNumber: nextNumber,
+                  joinedAt: row.joinedAt,
+                  status: 'active',
+                },
+                include: MEMBER_INCLUDE,
+              });
+
+              created.push({
+                rowNumber: row.rowNumber,
+                member: mapMember(member),
+              });
+            }
+
+            return { created, skippedPhones };
+          },
+          { timeout: 30_000, maxWait: 10_000 },
+        );
+      } catch (error) {
+        if (attempt < maxAttempts && isPrismaUniqueTarget(error, 'phone')) {
+          // Cross-dahira phone race rolled back the whole transaction cleanly: retry and filter duplicates in batch
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    throw new DomainError(500, 'INTERNAL_ERROR', 'Impossible d’importer le lot de membres.');
   }
 
   async updateMember(input: {
