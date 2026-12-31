@@ -133,6 +133,19 @@ Planches :
 28. **Liste des dahiras — Super admin — Mobile** (`22efe31c4d6c48d7a0c3841ecd48157b`)
 29. **Gestion des dahiras — Super admin (Sidebar + Navbar) — Desktop** (`369f7c692df54639b7b9e9c563df44a4`)
 
+### 5. Maquettes dédiées Lot 2 — Sass mensuel, Caisse immuable & Import CSV (G2b-Lot2)
+
+Générées dans le même projet Stitch (`projects/1172118536466538982`, design system `assets/95a7df56f68247e7a8abee770aa4ac60`) et alignées sur les 6 arbitrages G1-Lot2 :
+
+30. **Sass mensuel — Suivi collectif, configuration & encaissement — Desktop** (`b0106b1ffd2645638c23f6c84423b869`) — [lot2-sass.png](./design/lot2-sass.png)
+    - 4 KPIs (taux de cotisation, à jour, partiel/en attente, en retard de cotisation + mention exonérés / comptes désactivés), filtres statut, tableau distinguant `En retard de cotisation` (actif, encaissable) vs `Compte désactivé` (non encaissable, RM-13), panneau d'enregistrement de paiement avec aperçu d'imputation automatique (arriérés → mois courant → anticipé).
+31. **Caisse de la dahira — Journal immuable & annulation couplée — Desktop** (`a03c7ea611754c98873beae4ccc6c82c`) — [lot2-cash.png](./design/lot2-cash.png)
+    - Solde actuel + 3 totaux agrégés (Sass mensuel, Autres entrées, Dépenses), bandeau d'immuabilité, filtres type/période, journal sans aucun bouton Modifier/Supprimer (RM-09), panneau d'annulation par contre-écriture avec motif obligatoire (RM-10) et avertissement de recalcul automatique Sass (Q3).
+32. **Espace personnel du membre enrichi (Mon Sass + Synthèse caisse agrégée) — Desktop** (`c1aa256423b34b439e363c72a7e3c6fe`) — [lot2-member-space.png](./design/lot2-member-space.png)
+    - Fiche personnelle + carte « Synthèse de la caisse — Transparence agrégée » (solde, entrées/dépenses du mois sans aucune écriture nominative, Q2) + section « Mon Sass mensuel » (frise 6 mois + historique paiements) + changement volontaire de mot de passe.
+33. **Import CSV des membres en 3 étapes (Aperçu erreurs + Remise unique mots de passe) — Desktop** (`cdc69288e6214643bd6d1896f7fcd710`) — [lot2-csv-import.png](./design/lot2-csv-import.png)
+    - Téléchargement modèle CSV, aperçu ligne par ligne (valides / erreurs / doublons RM-06, import partiel des lignes valides Q4), puis affichage unique des mots de passe temporaires avec bannière `Cache-Control: no-store` et purge mémoire à la fermeture.
+
 *(Les planches PNG locales listées ci-dessus datent d'avant la connexion à Stitch et peuvent être conservées en référence ou supprimées lors de la validation G2b. Aucun code applicatif n'est inclus.)*
 
 Notes complémentaires :
