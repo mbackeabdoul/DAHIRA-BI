@@ -41,7 +41,7 @@ Ces changements sont acceptés par le validateur du cahier initial.
 Un membre peut cumuler plusieurs rôles. Le Dieuwrigne peut aussi créer un rôle personnalisé dont les permissions sont choisies dans une liste fixe. Un rôle personnalisé ne peut jamais gérer les rôles, les paramètres ou les sauvegardes. Le retrait d’un rôle prend effet immédiatement.
 ## 5. Périmètre
 Priorités : P1 indispensable au premier lancement, P2 nécessaire à la v1, P3 peut attendre la v1.1.
-Hors périmètre v1 : paiement en ligne (Wave, Orange Money), notifications et rappels, audio du Coran, saisie hors ligne avec synchronisation, version wolof.
+Hors périmètre v1 : paiement en ligne (Wave, Orange Money), notifications et rappels, audio du Coran, consultation hors ligne des données (reportée à un lot ultérieur avec règle de confidentialité à définir avant ce lot), saisie hors ligne avec synchronisation, version wolof.
 ## 6. Exigences fonctionnelles
 D désigne le Dieuwrigne ou un délégué autorisé, M désigne le membre.
 ### 6.1 Authentification
@@ -53,7 +53,7 @@ D désigne le Dieuwrigne ou un délégué autorisé, M désigne le membre.
 | US-03 | M | Se connecter avec téléphone et mot de passe temporaire | P1 |
 | US-04 | M | Changer obligatoirement le mot de passe à la première connexion | P1 |
 
-Critères : numéro unique sur toute la plateforme ; mot de passe temporaire aléatoire, affiché une seule fois ; changement obligatoire avant tout autre accès ; tentatives de connexion limitées. Le Dieuwrigne réinitialise les mots de passe de ses membres ; seul le super admin peut réinitialiser celui du Dieuwrigne. Toute réinitialisation ferme les anciennes sessions du compte concerné.
+Critères : numéro unique sur toute la plateforme ; après l'inscription, la dahira est active et une session du Dieuwrigne est ouverte automatiquement ; mot de passe temporaire généré côté serveur avec un générateur aléatoire sécurisé, affiché une seule fois dans la réponse de création ou de réinitialisation avec `Cache-Control: no-store`, jamais journalisé et jamais relisible ensuite ; changement obligatoire avant tout autre accès ; cinq échecs de connexion pour un même numéro en 15 minutes déclenchent un blocage de 15 minutes, avec réponse 429 et délai d'attente. Le Dieuwrigne réinitialise les mots de passe de ses membres ; seul le super admin peut réinitialiser celui du Dieuwrigne. Toute réinitialisation ferme les anciennes sessions du compte concerné.
 ### 6.2 Membres
 
 | ID | Qui | Besoin | Priorité |
@@ -180,7 +180,7 @@ L’export ne contient jamais les mots de passe. L’import est réservé au Die
 | --- | --- |
 | Mobile | Conçu d’abord pour smartphone, barre de navigation fixe en bas, compatible tablette et ordinateur |
 | Performance | Écrans principaux utilisables en moins de 3 secondes en 3G, hors démarrage à froid du serveur |
-| Hors ligne | Application installable ; derniers écrans consultés visibles sans réseau, avec la mention de leur date ; saisie bloquée sans réseau |
+| Hors ligne | Application installable ; au Lot 1, seule la coquille de l'application est disponible hors réseau et mise en cache ; aucune donnée personnelle ou financière n'est conservée sur l'appareil ; cache vidé à la déconnexion ; consultation hors ligne des données reportée à un lot ultérieur, avec règle de confidentialité à définir avant ce lot |
 | Sécurité | HTTPS, mots de passe hachés (argon2), permissions vérifiées par le serveur à chaque action |
 | Données personnelles | Accès limité selon le rôle, mention de confidentialité ; conformité CDP obligatoire avant la mise en production, non bloquante pour G1 |
 | Sauvegarde | Sauvegarde quotidienne de la base et test de restauration avant le lancement |
@@ -219,14 +219,14 @@ La v1 est acceptée quand les fonctions P1 et P2 passent leurs tests, qu’un me
 
 | Risque | Réponse |
 | --- | --- |
-| Réseau faible | Pages légères et consultation hors ligne |
+| Réseau faible | Pages légères et coquille de l'application disponible hors ligne |
 | Serveur endormi sur une offre gratuite | Prévoir un plan payant pour l’API |
 | Membres peu à l’aise avec l’application | Parcours courts, pilote, guide simple |
 | Conflits sur l’argent | Journal, annulations tracées, rapport mensuel |
 | Périmètre trop large | Livrer d’abord les P1 |
 
 ## 13. Questions à trancher
-- La saisie hors ligne est-elle indispensable dès la v1 ?
+- Quelle règle de confidentialité définir avant le lot qui permettra la consultation hors ligne des données ?
 - Que voient les membres de la caisse : rien, le solde ou le rapport mensuel ?
 - Le Sass est-il le même montant pour tous ?
 - Vercel est retenu ici par défaut : préfères-tu Netlify ?
@@ -236,7 +236,7 @@ Chaque règle doit avoir au moins un test valide et un test invalide. Le code 40
 | Règle | Énoncé | Cas invalide | Réponse |
 | --- | --- | --- | --- |
 | RM-01 | Seul un compte actif avec le bon mot de passe se connecte | Mauvais mot de passe ou compte désactivé | 401 |
-| RM-02 | Les tentatives de connexion sont limitées | Trop d’essais | 429 |
+| RM-02 | Cinq échecs en 15 minutes pour un même numéro déclenchent un blocage de 15 minutes | Nouvelle tentative pendant le blocage | 429 avec le délai d’attente |
 | RM-03 | Le mot de passe par défaut doit être changé | Agir avant de l’avoir changé | 403 |
 | RM-04 | Chaque action exige la permission correspondante | Un membre fait une action de trésorier | 403 |
 | RM-05 | Un membre ne voit que ses données personnelles | Lire la fiche d’un autre membre | 403 |
@@ -249,18 +249,19 @@ Chaque règle doit avoir au moins un test valide et un test invalide. Le code 40
 | RM-12 | Une collecte clôturée est fermée | Payer une collecte clôturée | 409 |
 | RM-13 | Un membre désactivé ne reçoit plus de paiement | Enregistrer un paiement pour lui | 400 |
 | RM-14 | Seul le Dieuwrigne gère les rôles | Un adjoint attribue un rôle | 403 |
-| RM-19 | Une adresse IP peut inscrire au maximum 5 dahiras par heure | 6e inscription depuis la même adresse IP pendant une heure | 429 |
+| RM-19 | Une adresse IP peut inscrire au maximum 5 dahiras dans une fenêtre glissante de 60 minutes | 6e inscription depuis la même adresse IP dans cette fenêtre | 429 |
 
 ## 15. Décisions confirmées et propositions en attente
 
 | Sujet | Statut | Réponse |
 | --- | --- | --- |
-| Saisie hors ligne | Proposition à confirmer | Pas en v1 |
+| Hors ligne au Lot 1 | Décision confirmée | Seule la coquille de l'application est mise en cache ; aucune donnée personnelle ou financière ; cache vidé à la déconnexion. Consultation hors ligne des données reportée à un lot ultérieur, avec règle de confidentialité à définir avant ce lot. |
 | Caisse vue par les membres | Proposition à confirmer | Résumé mensuel publié par le Dieuwrigne : entrées, dépenses, solde |
 | Montant du Sass | Proposition à confirmer | Un montant unique, avec exonération |
 | Membre inactif | Proposition à confirmer | Réactivation automatique après régularisation |
 | Mot de passe temporaire | Décision confirmée | Aléatoire, affiché une seule fois, changement obligatoire ; le Dieuwrigne réinitialise les membres et le super admin seulement le Dieuwrigne. Les anciennes sessions du compte sont fermées. |
-| Limite d’inscriptions | Décision confirmée | 5 inscriptions par heure et par adresse IP ; au-delà, réponse 429. |
+| Limitation des connexions | Décision confirmée | 5 échecs en 15 minutes pour un même numéro ; blocage de 15 minutes ; réponse 429 avec délai d'attente. |
+| Limite d’inscriptions | Décision confirmée | 5 inscriptions par adresse IP dans une fenêtre glissante de 60 minutes ; au-delà, réponse 429. |
 | Conformité CDP | Décision confirmée | Obligatoire avant la production ; pas un prérequis de G1. |
 | Front | Proposition à confirmer | Vercel |
 | Cache | Proposition à confirmer | Pas de Redis en v1 |
@@ -281,7 +282,8 @@ La plateforme sert plusieurs dahiras, dès la v1. Chaque dahira a ses propres me
 | --- | --- |
 | Suspendre ou réactiver une dahira | Voir les membres ou les cotisations d’une dahira |
 | Réinitialiser l’accès d’un Dieuwrigne | Toucher à une caisse |
-| Voir des statistiques globales (nombre de dahiras et de comptes) | Attribuer des rôles dans une dahira |
+| Consulter la liste des dahiras avec nom, ville, statut, date de création, nom et téléphone du Dieuwrigne, nombre de membres actifs et nombre de membres désactivés | Voir l’identité d’un membre ou attribuer des rôles dans une dahira |
+|  | Voir une caisse ou des données financières d’une dahira |
 
 | ID | Qui | Besoin | Priorité |
 | --- | --- | --- | --- |
@@ -296,18 +298,18 @@ La plateforme sert plusieurs dahiras, dès la v1. Chaque dahira a ses propres me
 | RM-15 | Une dahira n’accède qu’à ses données | Demander un membre ou une écriture d’une autre dahira | 404 |
 | RM-16 | Une dahira suspendue est bloquée | Un de ses comptes tente d’agir | 403 |
 | RM-17 | Seul le super admin gère les dahiras | Un Dieuwrigne suspend une dahira | 403 |
-| RM-18 | Le super admin n’accède pas aux données internes | Il demande la caisse d’une dahira | 403 |
+| RM-18 | Le super admin n’accède à aucune identité de membre ni donnée de caisse ; seuls les champs de liste autorisés sont exposés | Il demande une fiche de membre ou la caisse d’une dahira | 403 |
 
-Le compte super admin est créé à l’installation, jamais par le formulaire public. L’espace super admin fait partie du lot 1. Le compte du Dieuwrigne est actif immédiatement après l’inscription ; aucune validation d’inscription n’a lieu en v1. Le super admin peut suspendre ou réactiver une dahira ; chaque changement est historisé avec son auteur et sa date. L’unicité du téléphone (RM-06) vaut pour toute la plateforme : un numéro appartient à une seule dahira. Une adresse IP peut inscrire au maximum 5 dahiras par heure ; une inscription supplémentaire reçoit 429 (RM-19).
+Le compte super admin est créé à l’installation, jamais par le formulaire public. L’espace super admin fait partie du lot 1. Le compte du Dieuwrigne est actif immédiatement après l’inscription et une session est ouverte automatiquement ; aucune validation d’inscription n’a lieu en v1. Le super admin peut suspendre ou réactiver une dahira ; chaque changement est historisé avec son auteur et sa date. L’unicité du téléphone (RM-06) vaut pour toute la plateforme : un numéro appartient à une seule dahira. Une adresse IP peut inscrire au maximum 5 dahiras dans une fenêtre glissante de 60 minutes ; une inscription supplémentaire reçoit 429 (RM-19). Les compteurs de membres actifs et désactivés ne révèlent aucune identité.
 ## 24. Inscription et import des membres
-Seul le Dieuwrigne s’inscrit par le formulaire public. Un seul formulaire crée la dahira (nom, ville, logo facultatif) et son compte (nom complet, téléphone, mot de passe). La dahira est active immédiatement ; le super admin peut la suspendre ou la réactiver et ces actions sont historisées. Aucune validation d’inscription n’est requise en v1. Une adresse IP peut inscrire au maximum 5 dahiras par heure ; la 6e inscription pendant cette période reçoit 429 (RM-19). Les membres sont créés ensuite, à la main ou par import CSV. L’import CSV est prévu au lot 2.
+Seul le Dieuwrigne s’inscrit par le formulaire public. Un seul formulaire crée la dahira (nom, ville, logo facultatif) et son compte (nom complet, téléphone, mot de passe). La dahira est active immédiatement et le Dieuwrigne reçoit automatiquement une session. Le super admin peut la suspendre ou la réactiver et ces actions sont historisées. Aucune validation d’inscription n’est requise en v1. Une adresse IP peut inscrire au maximum 5 dahiras dans une fenêtre glissante de 60 minutes ; la 6e inscription dans cette fenêtre reçoit 429 (RM-19). Les membres sont créés ensuite, à la main ou par import CSV. L’import CSV est prévu au lot 2.
 ### Parcours d’import
 25. Télécharger le modèle CSV, avec les colonnes nom_complet et telephone.
 26. Importer le fichier rempli.
 27. Vérifier l’aperçu : lignes valides, et erreurs ligne par ligne.
 28. Confirmer : seuls les comptes valides sont créés.
 ### Remise des mots de passe
-- Chaque mot de passe temporaire est aléatoire, affiché une seule fois, et doit être changé à la première connexion. Après l’import, la liste (nom, téléphone, mot de passe temporaire) est imprimable et affichée une seule fois.
+- Chaque mot de passe temporaire est généré côté serveur par un générateur aléatoire sécurisé, seul son hash est conservé, et il est affiché une seule fois. La réponse de création ou de réinitialisation qui le contient porte `Cache-Control: no-store` ; le secret n'est jamais journalisé et ne peut pas être relu ensuite. Le mot de passe doit être changé à la première connexion. Après l'import (Lot 2), la liste des mots de passe temporaires ne pourra être affichée qu'une seule fois.
 - Ensuite (P2), un bouton WhatsApp par membre ouvre un message déjà écrit.
 - Le Dieuwrigne réinitialise le mot de passe de ses membres ; seul le super admin réinitialise celui du Dieuwrigne. Toute réinitialisation ferme les anciennes sessions du compte concerné.
 
