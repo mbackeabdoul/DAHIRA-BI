@@ -7,9 +7,11 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthPage } from './features/auth/pages/AuthPage';
 import { MandatoryPasswordChangePage } from './features/auth/pages/MandatoryPasswordChangePage';
 import { SuspendedDahiraPage } from './features/auth/pages/SuspendedDahiraPage';
+import { CashPage } from './features/cash/pages/CashPage';
 import { MembersPage } from './features/members/pages/MembersPage';
 import { MySpacePage } from './features/members/pages/MySpacePage';
 import { RolesPage } from './features/roles/pages/RolesPage';
+import { SassPage } from './features/sass/pages/SassPage';
 import { SuperAdminLoginPage } from './features/super-admin/pages/SuperAdminLoginPage';
 import {
   SuperAdminDahirasPage,
@@ -113,7 +115,12 @@ function AppRoutes() {
     const { account, dahira, permissions } = state.data;
     const isDieuwrigne = account.accountType === 'dieuwrigne';
     const canManageMembers = permissions.includes('members:manage');
-    const defaultRoute = canManageMembers ? '/members' : '/my-space';
+    const canManageFinances = permissions.includes('finances:manage');
+    const defaultRoute = canManageMembers
+      ? '/members'
+      : canManageFinances
+        ? '/sass'
+        : '/my-space';
 
     return (
       <Routes>
@@ -128,10 +135,51 @@ function AppRoutes() {
                 userName={account.fullName}
                 userBadge={isDieuwrigne ? 'Dieuwrigne' : 'Délégué'}
                 canManageMembers={canManageMembers}
+                canManageFinances={canManageFinances}
                 isDieuwrigne={isDieuwrigne}
                 onLogout={() => void logout('dahira')}
               >
                 <MembersPage isDieuwrigne={isDieuwrigne} />
+              </AppShell>
+            }
+          />
+        )}
+        {canManageFinances && (
+          <Route
+            path="/sass"
+            element={
+              <AppShell
+                mode="dahira"
+                title="Sass mensuel"
+                subtitle={`${dahira.name} — ${dahira.city}`}
+                userName={account.fullName}
+                userBadge={isDieuwrigne ? 'Dieuwrigne' : 'Délégué'}
+                canManageMembers={canManageMembers}
+                canManageFinances={canManageFinances}
+                isDieuwrigne={isDieuwrigne}
+                onLogout={() => void logout('dahira')}
+              >
+                <SassPage />
+              </AppShell>
+            }
+          />
+        )}
+        {canManageFinances && (
+          <Route
+            path="/cash"
+            element={
+              <AppShell
+                mode="dahira"
+                title="Caisse de la dahira"
+                subtitle={`${dahira.name} — ${dahira.city}`}
+                userName={account.fullName}
+                userBadge={isDieuwrigne ? 'Dieuwrigne' : 'Délégué'}
+                canManageMembers={canManageMembers}
+                canManageFinances={canManageFinances}
+                isDieuwrigne={isDieuwrigne}
+                onLogout={() => void logout('dahira')}
+              >
+                <CashPage />
               </AppShell>
             }
           />
@@ -147,6 +195,7 @@ function AppRoutes() {
                 userName={account.fullName}
                 userBadge="Dieuwrigne"
                 canManageMembers={canManageMembers}
+                canManageFinances={canManageFinances}
                 isDieuwrigne={isDieuwrigne}
                 onLogout={() => void logout('dahira')}
               >
@@ -163,8 +212,15 @@ function AppRoutes() {
               title="Mon espace"
               subtitle={`${dahira.name} — ${dahira.city}`}
               userName={account.fullName}
-              userBadge={isDieuwrigne ? 'Dieuwrigne' : 'Membre'}
+              userBadge={
+                isDieuwrigne
+                  ? 'Dieuwrigne'
+                  : canManageMembers || canManageFinances
+                    ? 'Délégué'
+                    : 'Membre'
+              }
               canManageMembers={canManageMembers}
+              canManageFinances={canManageFinances}
               isDieuwrigne={isDieuwrigne}
               onLogout={() => void logout('dahira')}
             >

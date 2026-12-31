@@ -130,6 +130,7 @@ export function errorHandler(
       ...(err.retryAfterSeconds !== undefined
         ? { retryAfterSeconds: err.retryAfterSeconds }
         : {}),
+      ...(err.details ?? {}),
     });
     return;
   }

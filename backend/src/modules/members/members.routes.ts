@@ -1,8 +1,9 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { z } from 'zod';
 import { DomainError } from '../../domain/access-control.js';
 import { createRequireAuth, requireDahiraAccess } from '../../presentation/middleware.js';
 import type { AuthService } from '../auth/auth.service.js';
+import type { MembersImportService } from './members-import.service.js';
 import type { MembersService } from './members.service.js';
 
 const createMemberSchema = z.object({
@@ -21,12 +22,24 @@ const updateStatusSchema = z.object({
   status: z.enum(['active', 'disabled']),
 });
 
+function extractCsvContent(body: unknown): unknown {
+  if (typeof body === 'string') {
+    return body;
+  }
+  if (body && typeof body === 'object' && 'csvContent' in body) {
+    return (body as { csvContent?: unknown }).csvContent;
+  }
+  return undefined;
+}
+
 export function createMembersRouter(
   authService: AuthService,
   membersService: MembersService,
+  membersImportService?: MembersImportService,
 ): Router {
   const router = Router();
   const requireAuth = createRequireAuth(authService);
+  const parseCsvText = express.text({ type: ['text/csv', 'text/plain'], limit: '256kb' });
 
   router.use(requireAuth, requireDahiraAccess());
 
@@ -64,6 +77,40 @@ export function createMembersRouter(
       next(err);
     }
   });
+
+  if (membersImportService) {
+    router.get('/import/template', (req, res, next) => {
+      try {
+        const csv = membersImportService.getTemplate(req.auth!);
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="modele-membres-dahira.csv"');
+        res.status(200).send(csv);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    router.post('/import/preview', parseCsvText, async (req, res, next) => {
+      try {
+        const csvContent = extractCsvContent(req.body);
+        const result = await membersImportService.previewCsv(req.auth!, csvContent);
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    router.post('/import/confirm', parseCsvText, async (req, res, next) => {
+      try {
+        const csvContent = extractCsvContent(req.body);
+        const result = await membersImportService.confirmCsv(req.auth!, csvContent);
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(201).json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+  }
 
   router.get('/me', async (req, res, next) => {
     try {

@@ -23,54 +23,95 @@ enum MemberStatus {
   disabled
 }
 
+enum CashEntryDirection {
+  in
+  out
+}
+
+enum CashEntryType {
+  sass_monthly
+  manual_in
+  expense
+  reversal
+}
+
+enum ExpenseCategory {
+  utilities
+  rent
+  event_logistics
+  social_aid
+  supplies
+  transport
+  other
+}
+
+enum SassPaymentStatus {
+  active
+  cancelled
+}
+
 model Dahira {
-  id           String              @id @default(uuid())
-  name         String
-  city         String
-  status       DahiraStatus        @default(active)
-  createdAt    DateTime            @default(now()) @map("created_at")
-  updatedAt    DateTime            @updatedAt @map("updated_at")
-  accounts     Account[]
-  members      Member[]
-  roles        Role[]
-  statusEvents DahiraStatusEvent[]
+  id                    String                  @id @default(uuid())
+  name                  String
+  city                  String
+  status                DahiraStatus            @default(active)
+  createdAt             DateTime                @default(now()) @map("created_at")
+  updatedAt             DateTime                @updatedAt @map("updated_at")
+  accounts              Account[]
+  members               Member[]
+  roles                 Role[]
+  statusEvents          DahiraStatusEvent[]
+  sassConfig            SassConfig?
+  sassMonthlyRates      SassMonthlyRate[]
+  cashEntries           CashEntry[]
+  sassPayments          SassPayment[]
+  sassPaymentAllocations SassPaymentAllocation[]
+  sassExemptions        SassExemption[]
 
   @@map("dahiras")
 }
 
 model Account {
-  id                 String              @id @default(uuid())
-  dahiraId           String?             @map("dahira_id")
-  accountType        AccountType         @map("account_type")
-  fullName           String              @map("full_name")
-  phone              String              @unique
-  passwordHash       String              @map("password_hash")
-  mustChangePassword Boolean             @default(false) @map("must_change_password")
-  isActive           Boolean             @default(true) @map("is_active")
-  createdAt          DateTime            @default(now()) @map("created_at")
-  updatedAt          DateTime            @updatedAt @map("updated_at")
-  dahira             Dahira?             @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
-  member             Member?
-  sessions           Session[]
-  statusEvents       DahiraStatusEvent[] @relation("StatusEventActor")
-  roleAssignments    RoleAssignment[]    @relation("RoleAssignmentActor")
+  id                   String              @id @default(uuid())
+  dahiraId             String?             @map("dahira_id")
+  accountType          AccountType         @map("account_type")
+  fullName             String              @map("full_name")
+  phone                String              @unique
+  passwordHash         String              @map("password_hash")
+  mustChangePassword   Boolean             @default(false) @map("must_change_password")
+  isActive             Boolean             @default(true) @map("is_active")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+  dahira               Dahira?             @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  member               Member?
+  sessions             Session[]
+  statusEvents         DahiraStatusEvent[] @relation("StatusEventActor")
+  roleAssignments      RoleAssignment[]    @relation("RoleAssignmentActor")
+  sassRatesCreated     SassMonthlyRate[]   @relation("SassRateCreator")
+  cashEntriesCreated   CashEntry[]         @relation("CashEntryCreator")
+  sassPaymentsCreated  SassPayment[]       @relation("SassPaymentCreator")
+  sassPaymentsCancelled SassPayment[]      @relation("SassPaymentCanceller")
+  sassExemptionsCreated SassExemption[]    @relation("SassExemptionCreator")
 
   @@index([dahiraId])
   @@map("accounts")
 }
 
 model Member {
-  id              String           @id @default(uuid())
-  dahiraId        String           @map("dahira_id")
-  accountId       String           @unique @map("account_id")
-  memberNumber    String           @map("member_number")
-  joinedAt        DateTime         @default(now()) @map("joined_at")
-  status          MemberStatus     @default(active)
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
-  dahira          Dahira           @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
-  account         Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  roleAssignments RoleAssignment[]
+  id                     String                  @id @default(uuid())
+  dahiraId               String                  @map("dahira_id")
+  accountId              String                  @unique @map("account_id")
+  memberNumber           String                  @map("member_number")
+  joinedAt               DateTime                @default(now()) @map("joined_at")
+  status                 MemberStatus            @default(active)
+  createdAt              DateTime                @default(now()) @map("created_at")
+  updatedAt              DateTime                @updatedAt @map("updated_at")
+  dahira                 Dahira                  @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  account                Account                 @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  roleAssignments        RoleAssignment[]
+  sassPayments           SassPayment[]
+  sassPaymentAllocations SassPaymentAllocation[]
+  sassExemptions         SassExemption[]
 
   @@unique([dahiraId, memberNumber])
   @@index([dahiraId, status])
@@ -176,4 +217,125 @@ model LoginBlock {
   blockedUntil DateTime @map("blocked_until")
 
   @@map("login_blocks")
+}
+
+model SassConfig {
+  id                   String   @id @default(uuid())
+  dahiraId             String   @unique @map("dahira_id")
+  monthlyAmount        Int      @map("monthly_amount")
+  dueDay               Int      @map("due_day")
+  lateThresholdMonths  Int      @map("late_threshold_months")
+  firstConfiguredMonth String   @map("first_configured_month")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+  dahira               Dahira   @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+
+  @@map("sass_configs")
+}
+
+model SassMonthlyRate {
+  id                 String   @id @default(uuid())
+  dahiraId           String   @map("dahira_id")
+  effectiveFromMonth String   @map("effective_from_month")
+  monthlyAmount      Int      @map("monthly_amount")
+  createdByAccountId String   @map("created_by_account_id")
+  createdAt          DateTime @default(now()) @map("created_at")
+  dahira             Dahira   @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  createdBy          Account  @relation("SassRateCreator", fields: [createdByAccountId], references: [id])
+
+  @@unique([dahiraId, effectiveFromMonth])
+  @@index([dahiraId, effectiveFromMonth])
+  @@map("sass_monthly_rates")
+}
+
+model CashEntry {
+  id                 String             @id @default(uuid())
+  dahiraId           String             @map("dahira_id")
+  direction          CashEntryDirection
+  entryType          CashEntryType      @map("entry_type")
+  category           ExpenseCategory?
+  amount             Int
+  label              String
+  receiptReference   String             @map("receipt_reference")
+  occurredAt         DateTime           @map("occurred_at")
+  createdByAccountId String             @map("created_by_account_id")
+  reversalOfEntryId  String?            @unique @map("reversal_of_entry_id")
+  cancellationReason String?            @map("cancellation_reason")
+  createdAt          DateTime           @default(now()) @map("created_at")
+
+  dahira      Dahira       @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  createdBy   Account      @relation("CashEntryCreator", fields: [createdByAccountId], references: [id])
+  reversalOf  CashEntry?   @relation("CashEntryReversal", fields: [reversalOfEntryId], references: [id])
+  reversedBy  CashEntry?   @relation("CashEntryReversal")
+  sassPayment SassPayment?
+
+  @@unique([dahiraId, receiptReference])
+  @@index([dahiraId, occurredAt])
+  @@index([dahiraId, entryType])
+  @@map("cash_entries")
+}
+
+model SassPayment {
+  id                   String                  @id @default(uuid())
+  dahiraId             String                  @map("dahira_id")
+  memberId             String                  @map("member_id")
+  cashEntryId          String                  @unique @map("cash_entry_id")
+  amount               Int
+  receiptReference     String                  @map("receipt_reference")
+  paidAt               DateTime                @map("paid_at")
+  status               SassPaymentStatus       @default(active)
+  cancelledAt          DateTime?               @map("cancelled_at")
+  cancelledByAccountId String?                 @map("cancelled_by_account_id")
+  cancellationReason   String?                 @map("cancellation_reason")
+  createdByAccountId   String                  @map("created_by_account_id")
+  createdAt            DateTime                @default(now()) @map("created_at")
+
+  dahira      Dahira                  @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  member      Member                  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  cashEntry   CashEntry               @relation(fields: [cashEntryId], references: [id])
+  createdBy   Account                 @relation("SassPaymentCreator", fields: [createdByAccountId], references: [id])
+  cancelledBy Account?                @relation("SassPaymentCanceller", fields: [cancelledByAccountId], references: [id])
+  allocations SassPaymentAllocation[]
+
+  @@index([dahiraId, memberId, status])
+  @@index([dahiraId, paidAt])
+  @@map("sass_payments")
+}
+
+model SassPaymentAllocation {
+  id              String      @id @default(uuid())
+  dahiraId        String      @map("dahira_id")
+  sassPaymentId   String      @map("sass_payment_id")
+  memberId        String      @map("member_id")
+  month           String
+  expectedAmount  Int         @map("expected_amount")
+  allocatedAmount Int         @map("allocated_amount")
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  dahira      Dahira      @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  sassPayment SassPayment @relation(fields: [sassPaymentId], references: [id], onDelete: Cascade)
+  member      Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([sassPaymentId, month])
+  @@index([dahiraId, memberId, month])
+  @@index([dahiraId, month])
+  @@map("sass_payment_allocations")
+}
+
+model SassExemption {
+  id                 String   @id @default(uuid())
+  dahiraId           String   @map("dahira_id")
+  memberId           String   @map("member_id")
+  month              String
+  reason             String?
+  createdByAccountId String   @map("created_by_account_id")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  dahira    Dahira  @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  member    Member  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  createdBy Account @relation("SassExemptionCreator", fields: [createdByAccountId], references: [id])
+
+  @@unique([dahiraId, memberId, month])
+  @@index([dahiraId, month])
+  @@map("sass_exemptions")
 }

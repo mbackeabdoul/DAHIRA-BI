@@ -1,5 +1,5 @@
 import { httpClient } from './httpClient';
-import type { MemberItem } from './types';
+import type { CsvConfirmResponse, CsvPreviewResponse, MemberItem } from './types';
 
 export const membersApi = {
   async list(
@@ -45,6 +45,27 @@ export const membersApi = {
     const { data } = await httpClient.post<{ temporaryPassword: string }>(
       `/members/${memberId}/password-reset`,
     );
+    return data;
+  },
+
+  async downloadImportTemplate(): Promise<string> {
+    const { data } = await httpClient.get<string>('/members/import/template', {
+      responseType: 'text',
+    });
+    return data;
+  },
+
+  async previewCsvImport(csvContent: string): Promise<CsvPreviewResponse> {
+    const { data } = await httpClient.post<CsvPreviewResponse>('/members/import/preview', {
+      csvContent,
+    });
+    return data;
+  },
+
+  async confirmCsvImport(csvContent: string): Promise<CsvConfirmResponse> {
+    const { data } = await httpClient.post<CsvConfirmResponse>('/members/import/confirm', {
+      csvContent,
+    });
     return data;
   },
 };

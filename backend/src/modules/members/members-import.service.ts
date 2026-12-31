@@ -1,0 +1,165 @@
+import { assertHasPermission, DomainError } from '../../domain/access-control.js';
+import {
+  CSV_TEMPLATE_CONTENT,
+  parseAndValidateMembersCsv,
+  type CsvPreviewResult,
+  type CsvRowError,
+} from '../../domain/csv-import.js';
+import { generateTemporaryPassword } from '../../domain/password.js';
+import { hashPassword } from '../../infrastructure/security.js';
+import type { AuthenticatedContext } from '../auth/auth.repository.js';
+import type { MemberDto, MembersRepository } from './members.repository.js';
+
+export interface CsvImportCreatedItem {
+  rowNumber: number;
+  member: MemberDto;
+  temporaryPassword: string;
+}
+
+export interface CsvImportSkippedItem {
+  rowNumber: number;
+  fullName: string;
+  phone: string;
+  errors: CsvRowError[];
+}
+
+export interface CsvImportConfirmResult {
+  summary: {
+    totalRows: number;
+    createdCount: number;
+    skippedCount: number;
+  };
+  created: CsvImportCreatedItem[];
+  skipped: CsvImportSkippedItem[];
+}
+
+export class MembersImportService {
+  constructor(private readonly repo: MembersRepository) {}
+
+  getTemplate(actor: AuthenticatedContext): string {
+    assertHasPermission(actor.permissions, 'members:manage');
+    return CSV_TEMPLATE_CONTENT;
+  }
+
+  async previewCsv(actor: AuthenticatedContext, rawCsv: unknown): Promise<CsvPreviewResult> {
+    assertHasPermission(actor.permissions, 'members:manage');
+
+    const initialParse = parseAndValidateMembersCsv(rawCsv);
+    const candidatePhones = Array.from(
+      new Set(
+        initialParse.rows
+          .map((row) => row.normalizedPhone)
+          .filter((phone): phone is string => phone !== null),
+      ),
+    );
+
+    const existingPhones = await this.repo.findExistingPhones(candidatePhones);
+    return parseAndValidateMembersCsv(rawCsv, existingPhones);
+  }
+
+  async confirmCsv(
+    actor: AuthenticatedContext,
+    rawCsv: unknown,
+    now: Date = new Date(),
+  ): Promise<CsvImportConfirmResult> {
+    assertHasPermission(actor.permissions, 'members:manage');
+
+    // Full server-side revalidation including global phone uniqueness (RM-06)
+    const preview = await this.previewCsv(actor, rawCsv);
+
+    const skipped: CsvImportSkippedItem[] = preview.rows
+      .filter((row) => row.status === 'error')
+      .map((row) => ({
+        rowNumber: row.rowNumber,
+        fullName: row.fullName,
+        phone: row.phone,
+        errors: row.errors,
+      }));
+
+    const validRows = preview.rows.filter((row) => row.status === 'valid');
+
+    if (validRows.length === 0) {
+      throw new DomainError(
+        400,
+        'NO_VALID_ROWS',
+        'Aucune ligne valide à importer.',
+        undefined,
+        {
+          summary: {
+            totalRows: preview.summary.totalRows,
+            createdCount: 0,
+            skippedCount: skipped.length,
+          },
+          skipped,
+        },
+      );
+    }
+
+    const created: CsvImportCreatedItem[] = [];
+
+    for (const row of validRows) {
+      const temporaryPassword = generateTemporaryPassword();
+      const passwordHash = await hashPassword(temporaryPassword);
+
+      try {
+        const member = await this.repo.createMember({
+          dahiraId: actor.dahiraId!,
+          fullName: row.fullName,
+          phone: row.normalizedPhone!,
+          passwordHash,
+          joinedAt: row.joinedAt ?? now,
+        });
+        created.push({
+          rowNumber: row.rowNumber,
+          member,
+          temporaryPassword,
+        });
+      } catch (error) {
+        if (error instanceof DomainError && error.code === 'PHONE_ALREADY_EXISTS') {
+          skipped.push({
+            rowNumber: row.rowNumber,
+            fullName: row.fullName,
+            phone: row.phone,
+            errors: [
+              {
+                code: 'PHONE_ALREADY_EXISTS',
+                message: 'Ce numéro de téléphone est déjà associé à un compte.',
+              },
+            ],
+          });
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    skipped.sort((a, b) => a.rowNumber - b.rowNumber);
+
+    if (created.length === 0) {
+      throw new DomainError(
+        400,
+        'NO_VALID_ROWS',
+        'Aucune ligne valide à importer.',
+        undefined,
+        {
+          summary: {
+            totalRows: preview.summary.totalRows,
+            createdCount: 0,
+            skippedCount: skipped.length,
+          },
+          skipped,
+        },
+      );
+    }
+
+    return {
+      summary: {
+        totalRows: preview.summary.totalRows,
+        createdCount: created.length,
+        skippedCount: skipped.length,
+      },
+      created,
+      skipped,
+    };
+  }
+}

@@ -103,6 +103,15 @@ export class PrismaMembersRepository implements MembersRepository {
     return row !== null;
   }
 
+  async findExistingPhones(phones: readonly string[]): Promise<Set<string>> {
+    if (phones.length === 0) return new Set();
+    const rows = await this.prisma.account.findMany({
+      where: { phone: { in: [...phones] } },
+      select: { phone: true },
+    });
+    return new Set(rows.map((r) => r.phone));
+  }
+
   async createMember(input: {
     dahiraId: string;
     fullName: string;

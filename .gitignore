@@ -4,6 +4,7 @@ node_modules/
 backend/.env
 frontend/.env
 dist/
+.vite/
 coverage/
 *.tsbuildinfo
 factory/*.jsonl

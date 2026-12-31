@@ -9,6 +9,8 @@ export const logger = pino({
       'res.headers["set-cookie"]',
       '*.password',
       '*.temporaryPassword',
+      '*.created[*].temporaryPassword',
+      'created[*].temporaryPassword',
       '*.passwordHash',
       '*.password_hash',
       '*.currentPassword',

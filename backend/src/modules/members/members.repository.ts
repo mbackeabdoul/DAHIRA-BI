@@ -25,6 +25,7 @@ export interface MembersRepository {
   findByIdAndDahira(memberId: string, dahiraId: string): Promise<MemberDto | null>;
   findTargetByIdAndDahira(memberId: string, dahiraId: string): Promise<MemberTargetRecord | null>;
   existsAccountByPhone(phone: string): Promise<boolean>;
+  findExistingPhones(phones: readonly string[]): Promise<Set<string>>;
   createMember(input: {
     dahiraId: string;
     fullName: string;

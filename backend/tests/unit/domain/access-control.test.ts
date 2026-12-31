@@ -5,9 +5,11 @@ import {
   assertCanResetMemberPassword,
   assertCanManageRoles,
   assertCanReadMember,
+  assertCanReadMemberSass,
   assertCanUpdateMember,
   assertSuperAdminAccess,
   DomainError,
+  type ErrorCode,
 } from '../../../src/domain/access-control.js';
 
 describe('Domain: Access control, error codes and invariants (RM-01..RM-18)', () => {
@@ -141,5 +143,35 @@ describe('Domain: Access control, error codes and invariants (RM-01..RM-18)', ()
       expect(err.statusCode).toBe(403);
       expect(err.code).toBe('FORBIDDEN');
     }
+  });
+
+  it('enforces RM-05 for reading own vs other member Sass history (assertCanReadMemberSass)', () => {
+    expect(() => assertCanReadMemberSass('m1', 'm1', [])).not.toThrow();
+    expect(() => assertCanReadMemberSass('m1', 'm2', ['finances:manage'])).not.toThrow();
+    expect(() => assertCanReadMemberSass('m1', 'm2', ['members:manage'])).toThrowError(DomainError);
+
+    try {
+      assertCanReadMemberSass('m1', 'm2', []);
+      expect.fail('Expected DomainError');
+    } catch (e) {
+      const err = e as DomainError;
+      expect(err.statusCode).toBe(403);
+      expect(err.code).toBe('FORBIDDEN');
+    }
+
+    const lot2Codes: ErrorCode[] = [
+      'METHOD_NOT_ALLOWED',
+      'RECEIPT_REFERENCE_ALREADY_EXISTS',
+      'INSUFFICIENT_BALANCE',
+      'ALREADY_CANCELLED',
+      'CANNOT_CANCEL_REVERSAL',
+      'EXEMPTION_ALREADY_EXISTS',
+      'MONTH_ALREADY_PAID',
+      'MEMBER_DISABLED',
+      'SASS_NOT_CONFIGURED',
+      'INVALID_CSV',
+      'NO_VALID_ROWS',
+    ];
+    expect(lot2Codes).toHaveLength(11);
   });
 });
