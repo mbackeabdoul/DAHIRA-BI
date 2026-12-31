@@ -1,0 +1,127 @@
+# Backlog produit — Lot 1 : authentification, dahiras, membres et rôles
+
+## 1. Objet et cadrage
+
+Ce document transforme le cahier des charges en backlog produit pour le Lot 1. Le jalon **G1** a été validé par le demandeur le 2026-12-31. Le passage à G2 nécessite un feu vert explicite distinct. Aucun code ni détail de réalisation des lots suivants n'est inclus.
+
+**Objectif du lot :** permettre au Dieuwrigne de créer une dahira, d'y accéder immédiatement, de gérer ses membres et leurs rôles, et garantir l'isolation des dahiras. Le super admin gère la suspension et la réactivation depuis un espace séparé, sans accéder aux données métier des dahiras.
+
+Le demandeur est le validateur et accepte les changements apportés au cahier initial. Les choix techniques du cahier sont hors de ce backlog produit.
+
+### Décisions et points restant à préciser
+
+- Une inscription crée une dahira active immédiatement, sans validation à l'inscription. Le super admin peut la suspendre et la réactiver.
+- Le téléphone est unique sur toute la plateforme ; un doublon est refusé avec 409.
+- Le mot de passe temporaire est aléatoire, affiché une seule fois et doit être changé. Une réinitialisation ferme les anciennes sessions du compte.
+- Les membres sont désactivés, jamais supprimés en v1. Le refus d'un paiement à un membre désactivé sera couvert avec le lot qui introduira les paiements (RM-13).
+- La limite d'inscription est de 5 dahiras par heure et par adresse IP ; la 6e inscription dans cette fenêtre répond 429.
+
+## 2. Backlog priorisé et critères d'acceptation
+
+Les critères sont formulés pour être vérifiables. Chaque règle RM en périmètre devra avoir au moins un cas valide et un cas invalide, conformément à `AGENTS.md`.
+
+| ID | Besoin | Priorité | Critères d'acceptation | Traçabilité |
+|---|---|---:|---|---|
+| **L1-01** | Inscrire une dahira et son Dieuwrigne | P1 | Le formulaire public permet au Dieuwrigne de fournir le nom de la dahira, la ville, son nom complet, son téléphone et son mot de passe ; le logo est facultatif. Une inscription crée immédiatement une dahira active et son compte Dieuwrigne. Le téléphone est unique sur toute la plateforme ; un doublon est refusé avec 409. Une adresse IP peut inscrire au maximum 5 dahiras par heure ; la 6e inscription dans cette fenêtre est refusée avec 429. Le compte super admin n'est jamais créé par ce formulaire. | US-01 ; §23–24 ; RM-06, RM-19 |
+| **L1-02** | Suspendre et réactiver une dahira | P1 | Le super admin accède à un espace séparé et peut suspendre ou réactiver une dahira. Chaque suspension et réactivation est historisée avec son auteur et sa date. Une dahira suspendue ne peut pas accéder aux fonctions métier. Un Dieuwrigne ne peut pas modifier l'état de sa dahira. Aucune validation ni aucun refus d'inscription ne sont proposés en v1. | US-71, US-73 ; §23–24 ; RM-16–18 |
+| **L1-03** | Se connecter par téléphone et mot de passe | P1 | Le Dieuwrigne et le membre peuvent se connecter avec leur téléphone et leur mot de passe. Un mot de passe incorrect ou un compte inactif ne donne pas accès. Les tentatives sont limitées. Les refus distinguent l'authentification (401) de l'autorisation (403), et le 401 est vérifié en premier. | US-02–03 ; critères §6.1 ; RM-01–02 |
+| **L1-04** | Changer ou réinitialiser un mot de passe | P1 | Un mot de passe temporaire est généré aléatoirement, affiché une seule fois et doit être changé avant tout autre accès. Le Dieuwrigne peut réinitialiser le mot de passe d'un membre ; toute réinitialisation ferme les anciennes sessions du compte concerné. Seul le super admin peut réinitialiser celui du Dieuwrigne ; cette opération correspond à US-74 (P2) et reste hors Lot 1. | US-03–04 ; §6.1, §15, §24 ; RM-01, RM-03 |
+| **L1-05** | Ajouter et consulter les membres | P1 | Un utilisateur disposant de la permission de gestion des membres peut ajouter un membre et consulter sa fiche complète. Le téléphone déjà attribué à un compte, dans n'importe quelle dahira, est refusé avec 409. Un membre ne peut consulter que sa propre fiche. | US-05, US-10, US-13 ; §4 ; RM-04–06 |
+| **L1-06** | Modifier, rechercher et désactiver les membres | P1 | Un utilisateur autorisé peut modifier une fiche, rechercher et filtrer les membres, puis désactiver un membre. La suppression d'un membre n'est pas permise en v1, qu'il ait ou non des paiements. Un membre désactivé reste identifiable comme tel pour les fonctions métier ultérieures. | US-08–09, US-12 ; §6.2 ; RM-04, RM-13 |
+| **L1-07** | Accéder à son espace personnel | P1 | Un membre peut consulter sa propre fiche et changer son mot de passe. Toute tentative d'accéder à la fiche d'un autre membre est refusée. Une action de gestion sans permission est refusée côté serveur. | US-13–14 ; §4 ; RM-04–05 |
+| **L1-08** | Créer, attribuer et retirer des rôles | P1 | Seul le Dieuwrigne peut gérer les rôles. Il peut créer un rôle personnalisé dont les permissions sont choisies dans une liste fixe, puis attribuer et retirer un ou plusieurs rôles ; un membre peut en cumuler plusieurs. Un rôle personnalisé ne peut jamais gérer les rôles, les paramètres ou les sauvegardes. Le retrait d'un rôle prend effet immédiatement. | US-67 ; §4 ; RM-04, RM-14 |
+| **L1-09** | Appliquer les permissions des rôles | P1 | Le Dieuwrigne a accès aux fonctions de sa dahira. Les permissions des rôles Adjoint, Trésorier, Secrétaire et Responsable culturel respectent la matrice du cahier ; le rôle Membre ne donne accès qu'à l'espace personnel. Toute action sans permission est refusée côté serveur, même si elle est demandée directement. | §4 ; US-05, US-08–10, US-12–14, US-67 ; RM-04 |
+| **L1-10** | Isoler les données et le contrôle des dahiras | P1 | Toute lecture ou action d'un compte de dahira est limitée à cette dahira. Une demande de ressource appartenant à une autre dahira ne révèle pas ses données et reçoit la réponse prévue par RM-15. Le super admin n'accède ni aux membres ni à la caisse d'une dahira. Seul le super admin gère le statut des dahiras. | §23 ; RM-15–18 |
+
+### Matrice de permissions à reprendre du cahier
+
+| Action | Dieuwrigne | Adjoint | Trésorier | Secrétaire | Resp. culturel | Membre |
+|---|---:|---:|---:|---:|---:|---:|
+| Gérer les membres | Oui | Oui | Non | Oui | Non | Non |
+| Gérer Sass et caisse | Oui | Oui | Oui | Non | Non | Non |
+| Gérer événements et présences | Oui | Oui | Non | Oui | Non | Non |
+| Gérer les leçons | Oui | Oui | Non | Non | Oui | Non |
+| Gérer rôles et paramètres | Oui | Non | Non | Non | Non | Non |
+| Voir son espace personnel | Oui | Oui | Oui | Oui | Oui | Oui |
+
+Un rôle personnalisé choisit uniquement parmi la liste fixe des permissions fonctionnelles. Il ne peut pas gérer les rôles, les paramètres ou les sauvegardes.
+
+## 3. Vue des lots
+
+- **Lot 0** — Maquettes, modèle de données et mise en place.
+- **Lot 1** — Authentification, gestion des dahiras, membres et rôles ; espace super admin sans validation des inscriptions. Détail ci-dessus.
+- **Lot 2** — Sass mensuel, caisse et import CSV des membres.
+- **Lot 3** — Collectes, Diayante, rapports et cartes.
+- **Lot 4** — Événements et paramètres.
+- **Lot 5** — Apprentissage.
+- **Lot 6** — Tests, PWA et pilote avec une dahira.
+
+## 4. Contradictions du cahier et résolutions
+
+| Éléments du cahier qui se contredisaient ou laissaient deux interprétations | Décision retenue |
+|---|---|
+| US-01 crée une dahira active immédiatement, tandis que US-72 prévoyait une validation ou un refus d'inscription. | Aucune validation à l'inscription ; US-72 est reportée hors v1. Le super admin peut suspendre et réactiver une dahira. |
+| RM-16 bloquait auparavant les dahiras « en attente ou suspendues », alors que l'inscription est désormais active immédiatement. | RM-16 ne vise que les dahiras suspendues. |
+| US-72 était marquée P1 tout en étant reportée hors v1. | US-72 est identifiée « hors v1 », sans priorité P1 en v1. |
+| US-09 disait « désactiver ou supprimer », avec une interdiction de suppression explicitement limitée aux membres ayant des paiements. | En v1, désactivation seulement ; aucune suppression de membre. |
+| Le cahier autorisait un rôle personnalisé sans préciser ses limites, tandis que les rôles sensibles sont réservés au Dieuwrigne. | Les rôles personnalisés n'utilisent qu'une liste fixe de permissions et ne peuvent gérer les rôles, paramètres ou sauvegardes. |
+| La conformité CDP était décrite comme « à vérifier », sans jalon défini. | Elle est obligatoire avant la production, mais ne bloque pas G1. |
+
+## 5. Traçabilité des règles métier (RM)
+
+| Règle | Couverture dans le backlog | État à G1 |
+|---|---|---|
+| **RM-01** — Compte actif et mot de passe correct requis pour se connecter | L1-03 | En périmètre ; cas valide et invalide à vérifier |
+| **RM-02** — Limitation des tentatives de connexion | L1-03 | En périmètre ; cas dépassant la limite à vérifier (429) |
+| **RM-03** — Changement du mot de passe initial obligatoire | L1-04 | En périmètre ; accès anticipé à refuser (403) |
+| **RM-04** — Permission requise pour chaque action | L1-05, L1-07–09 | En périmètre ; tester les actions autorisées et interdites (403) |
+| **RM-05** — Le membre ne voit que ses données personnelles | L1-05, L1-07 | En périmètre ; accès à la fiche d'un autre membre à refuser (403) |
+| **RM-06** — Téléphone unique sur toute la plateforme | L1-01, L1-05 | Décision confirmée ; doublon à refuser (409) |
+| **RM-07** — Montant entier strictement positif | Aucun besoin Lot 1 | Hors périmètre ; à couvrir avec les paiements et écritures financières |
+| **RM-08** — Référence de reçu unique | Aucun besoin Lot 1 | Hors périmètre ; à couvrir avec les paiements |
+| **RM-09** — Écriture de caisse non modifiable et non supprimable | Aucun besoin Lot 1 | Hors périmètre ; à couvrir avec la caisse |
+| **RM-10** — Annulation motivée, une seule fois | Aucun besoin Lot 1 | Hors périmètre ; à couvrir avec la caisse |
+| **RM-11** — Dépense ne dépassant pas le solde (à confirmer) | Aucun besoin Lot 1 | Hors périmètre ; décision encore ouverte pour le lot caisse |
+| **RM-12** — Collecte clôturée sans paiement possible | Aucun besoin Lot 1 | Hors périmètre ; à couvrir avec les collectes |
+| **RM-13** — Membre désactivé ne recevant plus de paiement | L1-06 établit l'état désactivé | Règle métier à préserver ; contrôle du paiement et son test relèvent du lot paiements |
+| **RM-14** — Seul le Dieuwrigne gère les rôles | L1-08 | En périmètre ; action par un autre rôle à refuser (403) |
+| **RM-15** — Une dahira n'accède qu'à ses propres données | L1-10 | En périmètre ; accès inter-dahiras à refuser sans divulgation (404 selon la règle) |
+| **RM-16** — Dahira suspendue bloquée | L1-02 | En périmètre ; seules les dahiras suspendues sont concernées (403) |
+| **RM-17** — Seul le super admin gère les dahiras | L1-02, L1-10 | En périmètre ; action par un Dieuwrigne à refuser (403) |
+| **RM-18** — Super admin sans accès aux données internes | L1-02, L1-10 | En périmètre ; demande de données internes à refuser (403) |
+| **RM-19** — Au maximum 5 inscriptions par heure et par adresse IP | L1-01 | En périmètre ; 6e inscription dans la fenêtre à refuser (429) |
+
+## 6. Hors périmètre du Lot 1 et de G1
+
+- Sass mensuel, échéances, paiements, paiements partiels ou anticipés, exonérations et statuts de cotisation.
+- Caisse, dépenses, dons/Diayante, collectes, rapports et annulations d'écritures.
+- Événements, calendrier, participants, présences et apprentissage.
+- Import CSV et aperçu des lignes (US-06–07, prévus au Lot 2), cartes de membre (US-11, US-15) et export/import JSON (US-65–66).
+- Réinitialisation de l'accès du Dieuwrigne (US-74, P2 ; seul le super admin est autorisé) et statistiques globales (US-75, P3) : hors Lot 1.
+- Journal d'activité, tableau de bord, paramètres de dahira autres que ceux nécessaires à l'inscription.
+- Paiement en ligne, notifications, saisie hors ligne avec synchronisation et version wolof.
+- Conformité CDP : obligatoire avant la production, mais pas un prérequis de G1.
+- Choix et réalisation de l'architecture, déploiement, pilote complet, sauvegardes et restauration : ils ne constituent pas des critères de G1.
+
+Le contrôle de RM-13 dans le parcours de paiement est différé avec le paiement lui-même. L'état de désactivation d'un membre doit être disponible pour les fonctions métier ultérieures.
+
+## 7. Questions restantes
+
+1. La consultation hors ligne est-elle indispensable dès la v1 ?
+2. Que voient les membres de la caisse : rien, le solde ou le rapport mensuel ?
+3. Le montant du Sass est-il le même pour tous ?
+4. L'hébergement frontend retenu est-il Vercel ou Netlify ?
+5. Quelle preuve de conformité CDP devra être obtenue avant la mise en production ?
+
+## 8. Critères de sortie G1 — validés
+
+Le demandeur a validé G1 le 2026-12-31 selon le périmètre de sortie ci-dessous :
+
+- le parcours d'inscription crée immédiatement une dahira active ; chaque adresse IP est limitée à 5 inscriptions par heure, la suivante étant refusée avec 429 ;
+- les parcours de connexion, changement obligatoire du mot de passe temporaire et réinitialisation avec fermeture des anciennes sessions sont disponibles ;
+- les fonctions membres permettent ajout, consultation, modification, recherche, filtrage et désactivation seulement ;
+- l'attribution, le retrait et l'application des rôles respectent la matrice et les limites des rôles personnalisés ;
+- le super admin peut suspendre et réactiver une dahira avec historique, sans accéder à ses données internes ; une dahira ne voit que ses propres données ;
+- les questions qui conditionnent le périmètre du Lot 1 sont décidées ou consignées comme réserves explicites.
+
+La conformité CDP est obligatoire avant la production, mais ne conditionne pas G1. Aucun contenu de réalisation au-delà du Lot 1 n'est détaillé ici.

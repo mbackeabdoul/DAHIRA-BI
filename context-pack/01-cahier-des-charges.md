@@ -1,255 +1,319 @@
-Plateforme de gestion de dahira mouride
+# Plateforme de gestion de dahira mouride
 
-Résumé
+## Résumé
 
 1. Les dahiras mourides gèrent souvent leurs membres et leur argent avec des cahiers, des listes papier et WhatsApp. Il en résulte des pertes d’informations, des erreurs de caisse et un suivi faible. Le produit est une application web mobile, installable sur le téléphone, qui permet au Dieuwrigne et à ses délégués de gérer les membres, les cotisations, la caisse, les événements et l’apprentissage.
-2. Objectifs et indicateurs
-   Les cibles ci-dessous sont des propositions à valider avec une dahira pilote.
-   Objectif	Indicateur	Cible proposée
-   Remplacer le cahier	Paiements saisis dans l’application	90 % après 2 mois
-   Fiabiliser la caisse	Écart entre caisse réelle et solde affiché	0 FCFA au rapport mensuel
-   Gagner du temps	Saisie d’un paiement	moins de 30 secondes
-   Impliquer les membres	Membres connectés au moins une fois par mois	50 %
-3. Évolutions par rapport au cahier initial
-   Sujet	Cahier initial	PRD v2	Raison
-   Technologies	HTML, CSS, JavaScript sans bibliothèque	React, Node.js, base de données serveur	Sécurité des rôles et code maintenable
-   Données	localStorage	Base centrale	Partage entre les téléphones
-   Hors ligne	100 %	Consultation hors ligne	La base est sur un serveur
-   Rôles	Évolution future	Inclus en v1	Délégation nécessaire
-   Livrable	Un fichier HTML	Application déployée en ligne	Nouvelle architecture
-   Ces changements doivent être acceptés par la personne qui a fourni le cahier initial.
-4. Utilisateurs et permissions
-   • Dieuwrigne : responsable principal, accès complet à sa dahira uniquement (le super admin est décrit en section 17), seul à gérer les rôles.
-   • Membre : accède à son espace personnel.
-   • Membre délégué : membre qui reçoit en plus un ou plusieurs rôles.
-   Action	Dieuwrigne	Adjoint	Trésorier	Secrétaire	Resp. culturel	Membre
-   Gérer les membres	Oui	Oui	Non	Oui	Non	Non
-   Gérer les Sass et la caisse	Oui	Oui	Oui	Non	Non	Non
-   Gérer les événements et présences	Oui	Oui	Non	Oui	Non	Non
-   Gérer les leçons	Oui	Oui	Non	Non	Oui	Non
-   Gérer les rôles, paramètres, sauvegardes	Oui	Non	Non	Non	Non	Non
-   Voir son espace personnel	Oui	Oui	Oui	Oui	Oui	Oui
-   Un membre peut cumuler plusieurs rôles. Le Dieuwrigne peut aussi créer un rôle personnalisé. Le retrait d’un rôle prend effet immédiatement.
-5. Périmètre
-   Priorités : P1 indispensable au premier lancement, P2 nécessaire à la v1, P3 peut attendre la v1.1.
-   Hors périmètre v1 : paiement en ligne (Wave, Orange Money), notifications et rappels, audio du Coran, saisie hors ligne avec synchronisation, version wolof.
-6. Exigences fonctionnelles
-   D désigne le Dieuwrigne ou un délégué autorisé, M désigne le membre.
-   6.1 Authentification
-   ID	Qui	Besoin	Priorité
-   US-01	D	Inscrire sa dahira, activée après validation du super admin	P1
-   US-02	D	Se connecter avec téléphone et mot de passe	P1
-   US-03	M	Se connecter avec téléphone et mot de passe par défaut	P1
-   US-04	M	Changer obligatoirement le mot de passe à la première connexion	P1
-   Critères : numéro unique ; mot de passe par défaut différent pour chaque membre ; tentatives de connexion limitées ; aucune page accessible avant le changement obligatoire. Le Dieuwrigne peut réinitialiser un mot de passe oublié.
-   6.2 Membres
-   ID	Qui	Besoin	Priorité
-   US-05	D	Ajouter un membre	P1
-   US-06	D	Importer des membres par CSV	P2
-   US-07	D	Voir un aperçu avant de confirmer l’import	P2
-   US-08	D	Modifier un membre	P1
-   US-09	D	Désactiver ou supprimer un membre	P1
-   US-10	D	Voir la fiche complète d’un membre	P1
-   US-11	D	Imprimer une carte membre	P2
-   US-12	D	Rechercher et filtrer les membres	P1
-   US-13	M	Voir sa fiche	P1
-   US-14	M	Changer son mot de passe	P1
-   US-15	M	Télécharger et imprimer sa carte	P2
-   Critères : l’aperçu d’import signale les lignes invalides et les doublons ; un membre qui a des paiements est désactivé, jamais supprimé ; la carte est au format carte bancaire avec nom de la dahira, nom, numéro de membre et date d’adhésion.
-   6.3 Sass mensuel
-   ID	Qui	Besoin	Priorité
-   US-16	D	Configurer le montant	P1
-   US-17	D	Définir la date limite	P1
-   US-18	D	Définir le délai avant inactivité	P2
-   US-19	D	Enregistrer un paiement	P1
-   US-20	D	Enregistrer un paiement partiel	P1
-   US-21	D	Enregistrer un paiement en avance	P2
-   US-22	D	Exonérer un membre	P2
-   US-23	D	Voir les membres à jour et en retard	P1
-   US-24	M	Voir son historique	P1
-   US-25	M	Voir son statut	P1
-   6.4 Sass événementiel
-   ID	Qui	Besoin	Priorité
-   US-26	D	Créer une collecte	P2
-   US-27	D	Définir montant, date limite et caractère obligatoire	P2
-   US-28	D	Lier la collecte à un événement	P2
-   US-29	D	Enregistrer les paiements	P2
-   US-30	D	Voir la progression	P2
-   US-31	D	Clôturer la collecte	P2
-   US-32	M	Voir les collectes en cours	P2
-   US-33	M	Voir son statut pour chaque collecte	P2
-   Critères : l’objectif d’une collecte est défini à sa création ; une collecte clôturée n’accepte plus de paiement.
-   6.5 Diayante
-   ID	Qui	Besoin	Priorité
-   US-34	M	Faire un don de montant libre	P2
-   US-35	M	Dédier son don à un événement ou une cause	P3
-   US-36	M	Voir l’historique de ses dons	P2
-   US-37	D	Voir tous les dons en caisse	P2
-   US-38	D	Distinguer les dons des autres entrées	P1
-   Critères : sans paiement en ligne, le membre déclare son don ; il n’entre en caisse qu’après confirmation de réception par le trésorier.
-   6.6 Caisse
-   ID	Qui	Besoin	Priorité
-   US-39	D	Voir le solde	P1
-   US-40	D	Voir les entrées par type	P1
-   US-41	D	Ajouter une entrée manuelle	P1
-   US-42	D	Enregistrer une dépense	P1
-   US-43	D	Catégoriser les dépenses	P2
-   US-44	D	Voir l’historique complet	P1
-   US-45	D	Filtrer par type et date	P2
-   US-46	D	Générer un rapport mensuel	P2
-   US-47	D	Imprimer le rapport en PDF	P2
-   6.7 Événements
-   ID	Qui	Besoin	Priorité
-   US-48	D	Créer un événement	P2
-   US-49	D	Définir son type (Gamou, Magal, Réunion, Ziar, Xassida)	P2
-   US-50	D	Voir le calendrier	P2
-   US-51	D	Gérer les participants	P3
-   US-52	D	Marquer les présences	P3
-   US-53	D	Lier une collecte à un événement (même lien que US-28)	P2
-   US-54	M	Voir les événements à venir	P2
-   US-55	M	Voir le détail d’un événement	P2
-   6.8 Apprentissage
-   ID	Qui	Besoin	Priorité
-   US-56	D	Ajouter une leçon de Coran	P3
-   US-57	D	Ajouter une leçon sur la Mouridiyyah	P3
-   US-58	D	Organiser par niveau (débutant, intermédiaire, avancé)	P3
-   US-59	D	Suivre la progression des membres	P3
-   US-60	M	Choisir une catégorie	P3
-   US-61	M	Lire une leçon	P3
-   US-62	M	Marquer une leçon comme lue	P3
-   US-63	M	Voir sa progression globale	P3
-   6.9 Paramètres et ajouts
-   ID	Qui	Besoin	Priorité
-   US-64	D	Modifier nom, ville et logo	P2
-   US-65	D	Exporter les données en JSON	P2
-   US-66	D	Importer des données JSON	P3
-   US-67	Dieuwrigne	Attribuer et retirer des rôles	P1
-   US-68	Dieuwrigne	Consulter le journal d’activité	P2
-   US-69	D	Annuler une écriture de caisse avec un motif	P1
-   US-70	D	Voir le tableau de bord : membres, solde, prochain événement, taux de cotisation	P1
-   L’export ne contient jamais les mots de passe. L’import est réservé au Dieuwrigne et demande une confirmation.
-7. Règles métier financières
-   • Les montants sont des entiers en FCFA, strictement positifs.
-   • Le solde est toujours calculé à partir des écritures.
-   • Aucune écriture n’est modifiée ni supprimée : on l’annule, puis on la ressaisit.
-   • Un paiement partiel laisse le mois au statut « partiel » jusqu’au montant complet.
-   • Un paiement supérieur au dû couvre d’abord les retards les plus anciens, puis les mois suivants.
-   • Un changement de montant du Sass ne s’applique qu’aux mois suivants.
-   • Un membre exonéré n’apparaît pas en retard pour la période concernée.
-   • Un membre devient inactif après le nombre de mois impayés configuré ; la réactivation est automatique après régularisation (à confirmer).
-   • Chaque écriture conserve son auteur et sa date.
-8. Exigences non fonctionnelles
-   Domaine	Exigence
-   Mobile	Conçu d’abord pour smartphone, barre de navigation fixe en bas, compatible tablette et ordinateur
-   Performance	Écrans principaux utilisables en moins de 3 secondes en 3G, hors démarrage à froid du serveur
-   Hors ligne	Application installable ; derniers écrans consultés visibles sans réseau, avec la mention de leur date ; saisie bloquée sans réseau
-   Sécurité	HTTPS, mots de passe hachés (argon2), permissions vérifiées par le serveur à chaque action
-   Données personnelles	Accès limité selon le rôle, mention de confidentialité, conformité à vérifier auprès de la CDP du Sénégal
-   Sauvegarde	Sauvegarde quotidienne de la base et test de restauration avant le lancement
-   Accessibilité	Textes lisibles, gros boutons, libellés simples
-9. Identité visuelle
-   Vert foncé en couleur principale, doré en couleur secondaire, fond blanc cassé. Style épuré et moderne, avec des motifs géométriques islamiques discrets.
-10. Architecture technique
-    Élément	Choix proposé
-    Frontend	React, Vite, TypeScript, PWA
-    Backend	Node.js, Express, TypeScript
-    Base de données	PostgreSQL avec Prisma
-    Cache	Cache navigateur et PWA ; Redis reporté
-    Hébergement	Vercel (front), Render (API), Neon (base), région Europe
-    L’API est un monolithe modulaire : auth, membres, rôles, Sass, Diayante, caisse, événements, apprentissage, paramètres. Chaque module a quatre couches : présentation (requêtes et validation), application (cas d’usage), domaine (règles métier) et infrastructure (base, cache, fichiers). Le domaine ne dépend ni d’Express ni de Prisma.
-    Les principes SOLID s’appliquent : une responsabilité par classe, des interfaces petites, et des services métier qui dépendent d’interfaces. La composition est préférée à l’héritage.
-    Données principales : Dahira, Utilisateur, Rôle, Permission, Configuration Sass, Paiement, Collecte, Don, Écriture de caisse, Événement, Présence, Leçon, Progression, Journal. Chaque donnée métier est rattachée à une dahira.
-11. Planning et recette
-    Le planning initial de 10 jours ne convient plus à ce périmètre. Estimation indicative pour un développeur à plein temps, à ajuster selon ta disponibilité.
-    Lot	Contenu	Durée
-    0	Maquettes, modèle de données, mise en place	1 semaine
-    1	Authentification, membres, rôles	2 semaines
-    2	Sass mensuel et caisse	2 semaines
-    3	Collectes, Diayante, rapports, cartes	2 semaines
-    4	Événements et paramètres	1 semaine
-    5	Apprentissage	1 semaine
-    6	Tests, PWA, pilote avec une dahira	1 semaine
-    La v1 est acceptée quand les fonctions P1 et P2 passent leurs tests, qu’un membre ne peut accéder à aucune action interdite, que les totaux de caisse sont exacts et qu’une restauration de sauvegarde a réussi. Des données de démonstration et un guide utilisateur simple sont livrés.
-12. Risques
-    Risque	Réponse
-    Réseau faible	Pages légères et consultation hors ligne
-    Serveur endormi sur une offre gratuite	Prévoir un plan payant pour l’API
-    Membres peu à l’aise avec l’application	Parcours courts, pilote, guide simple
-    Conflits sur l’argent	Journal, annulations tracées, rapport mensuel
-    Périmètre trop large	Livrer d’abord les P1
-13. Questions à trancher
-    • Qui valide les changements par rapport au cahier initial ?
-    • La saisie hors ligne est-elle indispensable dès la v1 ?
-    • Que voient les membres de la caisse : rien, le solde ou le rapport mensuel ?
-    • Le Sass est-il le même montant pour tous ?
-    • Comment remettre le mot de passe par défaut à un membre ?
-    • Vercel est retenu ici par défaut : préfères-tu Netlify ?
-14. Règles métier et cas invalides
-    Chaque règle doit avoir au moins un test valide et un test invalide. Le code 401 (non connecté) est vérifié avant 403 (interdit), puis viennent les autres erreurs.
-    Règle	Énoncé	Cas invalide	Réponse
-    RM-01	Seul un compte actif avec le bon mot de passe se connecte	Mauvais mot de passe ou compte désactivé	401
-    RM-02	Les tentatives de connexion sont limitées	Trop d’essais	429
-    RM-03	Le mot de passe par défaut doit être changé	Agir avant de l’avoir changé	403
-    RM-04	Chaque action exige la permission correspondante	Un membre fait une action de trésorier	403
-    RM-05	Un membre ne voit que ses données personnelles	Lire la fiche d’un autre membre	403
-    RM-06	Le téléphone est unique	Numéro déjà utilisé	409
-    RM-07	Un montant est un entier strictement positif	Nul, négatif, décimal ou texte	400
-    RM-08	La référence de reçu est unique	Même référence envoyée deux fois	409
-    RM-09	Une écriture de caisse ne se supprime pas et ne se modifie pas	Supprimer ou modifier une écriture	405
-    RM-10	Une annulation exige un motif et ne se fait qu’une fois	Sans motif, ou déjà annulée	400 ou 409
-    RM-11	Une dépense ne dépasse pas le solde (à confirmer)	Dépense supérieure au solde	409
-    RM-12	Une collecte clôturée est fermée	Payer une collecte clôturée	409
-    RM-13	Un membre désactivé ne reçoit plus de paiement	Enregistrer un paiement pour lui	400
-    RM-14	Seul le Dieuwrigne gère les rôles	Un adjoint attribue un rôle	403
-15. Réponses proposées aux questions de la section 13
-    À confirmer par le validateur du cahier.
-    Sujet	Réponse proposée
-    Saisie hors ligne	Pas en v1
-    Caisse vue par les membres	Résumé mensuel publié par le Dieuwrigne : entrées, dépenses, solde
-    Montant du Sass	Un montant unique, avec exonération
-    Membre inactif	Réactivation automatique après régularisation
-    Mot de passe par défaut	Temporaire et aléatoire, affiché une fois, transmis par le Dieuwrigne
-    Front	Vercel
-    Cache	Pas de Redis en v1
-16. Lots de réalisation
-17. Connexion, rôles et permissions.
-18. Membres.
-19. Sass mensuel.
-20. Caisse.
-21. Collectes, Diayante, rapports et cartes.
-22. Événements, paramètres et apprentissage.
-    Chaque lot a sa branche, ses tests, sa revue et sa validation avant fusion.
-23. Plateforme multi-dahiras et super admin
-    La plateforme sert plusieurs dahiras, dès la v1. Chaque dahira a ses propres membres, rôles, réglages et caisse, totalement séparés.
-    Le super admin peut	Le super admin ne peut pas
-    Valider, suspendre ou réactiver une dahira	Voir les membres ou les cotisations d’une dahira
-    Réinitialiser l’accès d’un Dieuwrigne	Toucher à une caisse
-    Voir des statistiques globales (nombre de dahiras et de comptes)	Attribuer des rôles dans une dahira
-    ID	Qui	Besoin	Priorité
-    US-71	Super admin	Se connecter à un espace séparé	P1
-    US-72	Super admin	Valider ou refuser l’inscription d’une dahira	P1
-    US-73	Super admin	Suspendre et réactiver une dahira	P1
-    US-74	Super admin	Réinitialiser l’accès d’un Dieuwrigne	P2
-    US-75	Super admin	Voir les statistiques globales	P3
-    Règle	Énoncé	Cas invalide	Réponse
-    RM-15	Une dahira n’accède qu’à ses données	Demander un membre ou une écriture d’une autre dahira	404
-    RM-16	Une dahira en attente ou suspendue est bloquée	Un de ses comptes tente d’agir	403
-    RM-17	Seul le super admin gère les dahiras	Un Dieuwrigne valide une dahira	403
-    RM-18	Le super admin n’accède pas aux données internes	Il demande la caisse d’une dahira	403
-    Le compte super admin est créé à l’installation, jamais par le formulaire public. L’espace super admin fait partie du lot 1. L’unicité du téléphone (RM-06) vaut pour toute la plateforme : un numéro appartient à une seule dahira (à confirmer).
-24. Inscription et import des membres
-    Seul le Dieuwrigne s’inscrit par le formulaire public. Un seul formulaire crée la dahira (nom, ville, logo facultatif) et son compte (nom complet, téléphone, mot de passe). La dahira reste en attente jusqu’à la validation du super admin. Les membres sont créés ensuite, à la main ou par import CSV.
-    Parcours d’import
+## 2. Objectifs et indicateurs
+Les cibles ci-dessous sont des propositions à valider avec une dahira pilote.
+
+| Objectif | Indicateur | Cible proposée |
+| --- | --- | --- |
+| Remplacer le cahier | Paiements saisis dans l’application | 90 % après 2 mois |
+| Fiabiliser la caisse | Écart entre caisse réelle et solde affiché | 0 FCFA au rapport mensuel |
+| Gagner du temps | Saisie d’un paiement | moins de 30 secondes |
+| Impliquer les membres | Membres connectés au moins une fois par mois | 50 % |
+
+## 3. Évolutions par rapport au cahier initial
+
+| Sujet | Cahier initial | PRD v2 | Raison |
+| --- | --- | --- | --- |
+| Technologies | HTML, CSS, JavaScript sans bibliothèque | React, Node.js, base de données serveur | Sécurité des rôles et code maintenable |
+| Données | localStorage | Base centrale | Partage entre les téléphones |
+| Hors ligne | 100 % | Consultation hors ligne | La base est sur un serveur |
+| Rôles | Évolution future | Inclus en v1 | Délégation nécessaire |
+| Livrable | Un fichier HTML | Application déployée en ligne | Nouvelle architecture |
+
+Ces changements sont acceptés par le validateur du cahier initial.
+## 4. Utilisateurs et permissions
+- Dieuwrigne : responsable principal, accès complet à sa dahira uniquement (le super admin est décrit en section 17), seul à gérer les rôles.
+- Membre : accède à son espace personnel.
+- Membre délégué : membre qui reçoit en plus un ou plusieurs rôles.
+
+| Action | Dieuwrigne | Adjoint | Trésorier | Secrétaire | Resp. culturel | Membre |
+| --- | --- | --- | --- | --- | --- | --- |
+| Gérer les membres | Oui | Oui | Non | Oui | Non | Non |
+| Gérer les Sass et la caisse | Oui | Oui | Oui | Non | Non | Non |
+| Gérer les événements et présences | Oui | Oui | Non | Oui | Non | Non |
+| Gérer les leçons | Oui | Oui | Non | Non | Oui | Non |
+| Gérer les rôles, paramètres, sauvegardes | Oui | Non | Non | Non | Non | Non |
+| Voir son espace personnel | Oui | Oui | Oui | Oui | Oui | Oui |
+
+Un membre peut cumuler plusieurs rôles. Le Dieuwrigne peut aussi créer un rôle personnalisé dont les permissions sont choisies dans une liste fixe. Un rôle personnalisé ne peut jamais gérer les rôles, les paramètres ou les sauvegardes. Le retrait d’un rôle prend effet immédiatement.
+## 5. Périmètre
+Priorités : P1 indispensable au premier lancement, P2 nécessaire à la v1, P3 peut attendre la v1.1.
+Hors périmètre v1 : paiement en ligne (Wave, Orange Money), notifications et rappels, audio du Coran, saisie hors ligne avec synchronisation, version wolof.
+## 6. Exigences fonctionnelles
+D désigne le Dieuwrigne ou un délégué autorisé, M désigne le membre.
+### 6.1 Authentification
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-01 | D | Inscrire sa dahira, active immédiatement | P1 |
+| US-02 | D | Se connecter avec téléphone et mot de passe | P1 |
+| US-03 | M | Se connecter avec téléphone et mot de passe temporaire | P1 |
+| US-04 | M | Changer obligatoirement le mot de passe à la première connexion | P1 |
+
+Critères : numéro unique sur toute la plateforme ; mot de passe temporaire aléatoire, affiché une seule fois ; changement obligatoire avant tout autre accès ; tentatives de connexion limitées. Le Dieuwrigne réinitialise les mots de passe de ses membres ; seul le super admin peut réinitialiser celui du Dieuwrigne. Toute réinitialisation ferme les anciennes sessions du compte concerné.
+### 6.2 Membres
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-05 | D | Ajouter un membre | P1 |
+| US-06 | D | Importer des membres par CSV | P2 |
+| US-07 | D | Voir un aperçu avant de confirmer l’import | P2 |
+| US-08 | D | Modifier un membre | P1 |
+| US-09 | D | Désactiver un membre (suppression hors v1) | P1 |
+| US-10 | D | Voir la fiche complète d’un membre | P1 |
+| US-11 | D | Imprimer une carte membre | P2 |
+| US-12 | D | Rechercher et filtrer les membres | P1 |
+| US-13 | M | Voir sa fiche | P1 |
+| US-14 | M | Changer son mot de passe | P1 |
+| US-15 | M | Télécharger et imprimer sa carte | P2 |
+
+Critères : l’aperçu d’import signale les lignes invalides et les doublons ; en v1, un membre peut être désactivé mais jamais supprimé ; la carte est au format carte bancaire avec nom de la dahira, nom, numéro de membre et date d’adhésion.
+### 6.3 Sass mensuel
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-16 | D | Configurer le montant | P1 |
+| US-17 | D | Définir la date limite | P1 |
+| US-18 | D | Définir le délai avant inactivité | P2 |
+| US-19 | D | Enregistrer un paiement | P1 |
+| US-20 | D | Enregistrer un paiement partiel | P1 |
+| US-21 | D | Enregistrer un paiement en avance | P2 |
+| US-22 | D | Exonérer un membre | P2 |
+| US-23 | D | Voir les membres à jour et en retard | P1 |
+| US-24 | M | Voir son historique | P1 |
+| US-25 | M | Voir son statut | P1 |
+
+### 6.4 Sass événementiel
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-26 | D | Créer une collecte | P2 |
+| US-27 | D | Définir montant, date limite et caractère obligatoire | P2 |
+| US-28 | D | Lier la collecte à un événement | P2 |
+| US-29 | D | Enregistrer les paiements | P2 |
+| US-30 | D | Voir la progression | P2 |
+| US-31 | D | Clôturer la collecte | P2 |
+| US-32 | M | Voir les collectes en cours | P2 |
+| US-33 | M | Voir son statut pour chaque collecte | P2 |
+
+Critères : l’objectif d’une collecte est défini à sa création ; une collecte clôturée n’accepte plus de paiement.
+### 6.5 Diayante
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-34 | M | Faire un don de montant libre | P2 |
+| US-35 | M | Dédier son don à un événement ou une cause | P3 |
+| US-36 | M | Voir l’historique de ses dons | P2 |
+| US-37 | D | Voir tous les dons en caisse | P2 |
+| US-38 | D | Distinguer les dons des autres entrées | P1 |
+
+Critères : sans paiement en ligne, le membre déclare son don ; il n’entre en caisse qu’après confirmation de réception par le trésorier.
+### 6.6 Caisse
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-39 | D | Voir le solde | P1 |
+| US-40 | D | Voir les entrées par type | P1 |
+| US-41 | D | Ajouter une entrée manuelle | P1 |
+| US-42 | D | Enregistrer une dépense | P1 |
+| US-43 | D | Catégoriser les dépenses | P2 |
+| US-44 | D | Voir l’historique complet | P1 |
+| US-45 | D | Filtrer par type et date | P2 |
+| US-46 | D | Générer un rapport mensuel | P2 |
+| US-47 | D | Imprimer le rapport en PDF | P2 |
+
+### 6.7 Événements
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-48 | D | Créer un événement | P2 |
+| US-49 | D | Définir son type (Gamou, Magal, Réunion, Ziar, Xassida) | P2 |
+| US-50 | D | Voir le calendrier | P2 |
+| US-51 | D | Gérer les participants | P3 |
+| US-52 | D | Marquer les présences | P3 |
+| US-53 | D | Lier une collecte à un événement (même lien que US-28) | P2 |
+| US-54 | M | Voir les événements à venir | P2 |
+| US-55 | M | Voir le détail d’un événement | P2 |
+
+### 6.8 Apprentissage
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-56 | D | Ajouter une leçon de Coran | P3 |
+| US-57 | D | Ajouter une leçon sur la Mouridiyyah | P3 |
+| US-58 | D | Organiser par niveau (débutant, intermédiaire, avancé) | P3 |
+| US-59 | D | Suivre la progression des membres | P3 |
+| US-60 | M | Choisir une catégorie | P3 |
+| US-61 | M | Lire une leçon | P3 |
+| US-62 | M | Marquer une leçon comme lue | P3 |
+| US-63 | M | Voir sa progression globale | P3 |
+
+### 6.9 Paramètres et ajouts
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-64 | D | Modifier nom, ville et logo | P2 |
+| US-65 | D | Exporter les données en JSON | P2 |
+| US-66 | D | Importer des données JSON | P3 |
+| US-67 | Dieuwrigne | Attribuer et retirer des rôles | P1 |
+| US-68 | Dieuwrigne | Consulter le journal d’activité | P2 |
+| US-69 | D | Annuler une écriture de caisse avec un motif | P1 |
+| US-70 | D | Voir le tableau de bord : membres, solde, prochain événement, taux de cotisation | P1 |
+
+L’export ne contient jamais les mots de passe. L’import est réservé au Dieuwrigne et demande une confirmation.
+## 7. Règles métier financières
+- Les montants sont des entiers en FCFA, strictement positifs.
+- Le solde est toujours calculé à partir des écritures.
+- Aucune écriture n’est modifiée ni supprimée : on l’annule, puis on la ressaisit.
+- Un paiement partiel laisse le mois au statut « partiel » jusqu’au montant complet.
+- Un paiement supérieur au dû couvre d’abord les retards les plus anciens, puis les mois suivants.
+- Un changement de montant du Sass ne s’applique qu’aux mois suivants.
+- Un membre exonéré n’apparaît pas en retard pour la période concernée.
+- Un membre devient inactif après le nombre de mois impayés configuré ; la réactivation est automatique après régularisation (à confirmer).
+- Chaque écriture conserve son auteur et sa date.
+## 8. Exigences non fonctionnelles
+
+| Domaine | Exigence |
+| --- | --- |
+| Mobile | Conçu d’abord pour smartphone, barre de navigation fixe en bas, compatible tablette et ordinateur |
+| Performance | Écrans principaux utilisables en moins de 3 secondes en 3G, hors démarrage à froid du serveur |
+| Hors ligne | Application installable ; derniers écrans consultés visibles sans réseau, avec la mention de leur date ; saisie bloquée sans réseau |
+| Sécurité | HTTPS, mots de passe hachés (argon2), permissions vérifiées par le serveur à chaque action |
+| Données personnelles | Accès limité selon le rôle, mention de confidentialité ; conformité CDP obligatoire avant la mise en production, non bloquante pour G1 |
+| Sauvegarde | Sauvegarde quotidienne de la base et test de restauration avant le lancement |
+| Accessibilité | Textes lisibles, gros boutons, libellés simples |
+
+## 9. Identité visuelle
+Vert foncé en couleur principale, doré en couleur secondaire, fond blanc cassé. Style épuré et moderne, avec des motifs géométriques islamiques discrets.
+## 10. Architecture technique
+
+| Élément | Choix proposé |
+| --- | --- |
+| Frontend | React, Vite, TypeScript, PWA |
+| Backend | Node.js, Express, TypeScript |
+| Base de données | PostgreSQL avec Prisma |
+| Cache | Cache navigateur et PWA ; Redis reporté |
+| Hébergement | Vercel (front), Render (API), Neon (base), région Europe |
+
+L’API est un monolithe modulaire : auth, membres, rôles, Sass, Diayante, caisse, événements, apprentissage, paramètres. Chaque module a quatre couches : présentation (requêtes et validation), application (cas d’usage), domaine (règles métier) et infrastructure (base, cache, fichiers). Le domaine ne dépend ni d’Express ni de Prisma.
+Les principes SOLID s’appliquent : une responsabilité par classe, des interfaces petites, et des services métier qui dépendent d’interfaces. La composition est préférée à l’héritage.
+Données principales : Dahira, Utilisateur, Rôle, Permission, Configuration Sass, Paiement, Collecte, Don, Écriture de caisse, Événement, Présence, Leçon, Progression, Journal. Chaque donnée métier est rattachée à une dahira.
+## 11. Planning et recette
+Le planning initial de 10 jours ne convient plus à ce périmètre. Estimation indicative pour un développeur à plein temps, à ajuster selon ta disponibilité.
+
+| Lot | Contenu | Durée |
+| --- | --- | --- |
+| 0 | Maquettes, modèle de données, mise en place | 1 semaine |
+| 1 | Authentification, gestion des dahiras, membres et rôles | 2 semaines |
+| 2 | Sass mensuel, caisse et import CSV des membres | 2 semaines |
+| 3 | Collectes, Diayante, rapports, cartes | 2 semaines |
+| 4 | Événements et paramètres | 1 semaine |
+| 5 | Apprentissage | 1 semaine |
+| 6 | Tests, PWA, pilote avec une dahira | 1 semaine |
+
+La v1 est acceptée quand les fonctions P1 et P2 passent leurs tests, qu’un membre ne peut accéder à aucune action interdite, que les totaux de caisse sont exacts et qu’une restauration de sauvegarde a réussi. Des données de démonstration et un guide utilisateur simple sont livrés.
+## 12. Risques
+
+| Risque | Réponse |
+| --- | --- |
+| Réseau faible | Pages légères et consultation hors ligne |
+| Serveur endormi sur une offre gratuite | Prévoir un plan payant pour l’API |
+| Membres peu à l’aise avec l’application | Parcours courts, pilote, guide simple |
+| Conflits sur l’argent | Journal, annulations tracées, rapport mensuel |
+| Périmètre trop large | Livrer d’abord les P1 |
+
+## 13. Questions à trancher
+- La saisie hors ligne est-elle indispensable dès la v1 ?
+- Que voient les membres de la caisse : rien, le solde ou le rapport mensuel ?
+- Le Sass est-il le même montant pour tous ?
+- Vercel est retenu ici par défaut : préfères-tu Netlify ?
+## 14. Règles métier et cas invalides
+Chaque règle doit avoir au moins un test valide et un test invalide. Le code 401 (non connecté) est vérifié avant 403 (interdit), puis viennent les autres erreurs.
+
+| Règle | Énoncé | Cas invalide | Réponse |
+| --- | --- | --- | --- |
+| RM-01 | Seul un compte actif avec le bon mot de passe se connecte | Mauvais mot de passe ou compte désactivé | 401 |
+| RM-02 | Les tentatives de connexion sont limitées | Trop d’essais | 429 |
+| RM-03 | Le mot de passe par défaut doit être changé | Agir avant de l’avoir changé | 403 |
+| RM-04 | Chaque action exige la permission correspondante | Un membre fait une action de trésorier | 403 |
+| RM-05 | Un membre ne voit que ses données personnelles | Lire la fiche d’un autre membre | 403 |
+| RM-06 | Le téléphone est unique | Numéro déjà utilisé | 409 |
+| RM-07 | Un montant est un entier strictement positif | Nul, négatif, décimal ou texte | 400 |
+| RM-08 | La référence de reçu est unique | Même référence envoyée deux fois | 409 |
+| RM-09 | Une écriture de caisse ne se supprime pas et ne se modifie pas | Supprimer ou modifier une écriture | 405 |
+| RM-10 | Une annulation exige un motif et ne se fait qu’une fois | Sans motif, ou déjà annulée | 400 ou 409 |
+| RM-11 | Une dépense ne dépasse pas le solde (à confirmer) | Dépense supérieure au solde | 409 |
+| RM-12 | Une collecte clôturée est fermée | Payer une collecte clôturée | 409 |
+| RM-13 | Un membre désactivé ne reçoit plus de paiement | Enregistrer un paiement pour lui | 400 |
+| RM-14 | Seul le Dieuwrigne gère les rôles | Un adjoint attribue un rôle | 403 |
+| RM-19 | Une adresse IP peut inscrire au maximum 5 dahiras par heure | 6e inscription depuis la même adresse IP pendant une heure | 429 |
+
+## 15. Décisions confirmées et propositions en attente
+
+| Sujet | Statut | Réponse |
+| --- | --- | --- |
+| Saisie hors ligne | Proposition à confirmer | Pas en v1 |
+| Caisse vue par les membres | Proposition à confirmer | Résumé mensuel publié par le Dieuwrigne : entrées, dépenses, solde |
+| Montant du Sass | Proposition à confirmer | Un montant unique, avec exonération |
+| Membre inactif | Proposition à confirmer | Réactivation automatique après régularisation |
+| Mot de passe temporaire | Décision confirmée | Aléatoire, affiché une seule fois, changement obligatoire ; le Dieuwrigne réinitialise les membres et le super admin seulement le Dieuwrigne. Les anciennes sessions du compte sont fermées. |
+| Limite d’inscriptions | Décision confirmée | 5 inscriptions par heure et par adresse IP ; au-delà, réponse 429. |
+| Conformité CDP | Décision confirmée | Obligatoire avant la production ; pas un prérequis de G1. |
+| Front | Proposition à confirmer | Vercel |
+| Cache | Proposition à confirmer | Pas de Redis en v1 |
+
+## 16. Lots de réalisation
+Lot 0 — Maquettes, modèle de données et mise en place.
+Lot 1 — Authentification, gestion des dahiras, membres et rôles ; espace super admin sans validation des inscriptions.
+Lot 2 — Sass mensuel, caisse et import CSV des membres.
+Lot 3 — Collectes, Diayante, rapports et cartes.
+Lot 4 — Événements et paramètres.
+Lot 5 — Apprentissage.
+Lot 6 — Tests, PWA et pilote avec une dahira.
+Chaque lot a sa branche, ses tests, sa revue et sa validation avant fusion.
+## 23. Plateforme multi-dahiras et super admin
+La plateforme sert plusieurs dahiras, dès la v1. Chaque dahira a ses propres membres, rôles, réglages et caisse, totalement séparés.
+
+| Le super admin peut | Le super admin ne peut pas |
+| --- | --- |
+| Suspendre ou réactiver une dahira | Voir les membres ou les cotisations d’une dahira |
+| Réinitialiser l’accès d’un Dieuwrigne | Toucher à une caisse |
+| Voir des statistiques globales (nombre de dahiras et de comptes) | Attribuer des rôles dans une dahira |
+
+| ID | Qui | Besoin | Priorité |
+| --- | --- | --- | --- |
+| US-71 | Super admin | Se connecter à un espace séparé | P1 |
+| US-72 | Super admin | Reporté hors v1 : valider ou refuser les inscriptions | Hors v1 |
+| US-73 | Super admin | Suspendre et réactiver une dahira, avec historique | P1 |
+| US-74 | Super admin | Réinitialiser l’accès d’un Dieuwrigne | P2 |
+| US-75 | Super admin | Voir les statistiques globales | P3 |
+
+| Règle | Énoncé | Cas invalide | Réponse |
+| --- | --- | --- | --- |
+| RM-15 | Une dahira n’accède qu’à ses données | Demander un membre ou une écriture d’une autre dahira | 404 |
+| RM-16 | Une dahira suspendue est bloquée | Un de ses comptes tente d’agir | 403 |
+| RM-17 | Seul le super admin gère les dahiras | Un Dieuwrigne suspend une dahira | 403 |
+| RM-18 | Le super admin n’accède pas aux données internes | Il demande la caisse d’une dahira | 403 |
+
+Le compte super admin est créé à l’installation, jamais par le formulaire public. L’espace super admin fait partie du lot 1. Le compte du Dieuwrigne est actif immédiatement après l’inscription ; aucune validation d’inscription n’a lieu en v1. Le super admin peut suspendre ou réactiver une dahira ; chaque changement est historisé avec son auteur et sa date. L’unicité du téléphone (RM-06) vaut pour toute la plateforme : un numéro appartient à une seule dahira. Une adresse IP peut inscrire au maximum 5 dahiras par heure ; une inscription supplémentaire reçoit 429 (RM-19).
+## 24. Inscription et import des membres
+Seul le Dieuwrigne s’inscrit par le formulaire public. Un seul formulaire crée la dahira (nom, ville, logo facultatif) et son compte (nom complet, téléphone, mot de passe). La dahira est active immédiatement ; le super admin peut la suspendre ou la réactiver et ces actions sont historisées. Aucune validation d’inscription n’est requise en v1. Une adresse IP peut inscrire au maximum 5 dahiras par heure ; la 6e inscription pendant cette période reçoit 429 (RM-19). Les membres sont créés ensuite, à la main ou par import CSV. L’import CSV est prévu au lot 2.
+### Parcours d’import
 25. Télécharger le modèle CSV, avec les colonnes nom_complet et telephone.
 26. Importer le fichier rempli.
 27. Vérifier l’aperçu : lignes valides, et erreurs ligne par ligne.
 28. Confirmer : seuls les comptes valides sont créés.
-    Remise des mots de passe
-    • Après l’import, une liste (nom, téléphone, mot de passe temporaire) est imprimable et affichée une seule fois.
-    • Ensuite (P2), un bouton WhatsApp par membre ouvre un message déjà écrit.
-    • Un mot de passe perdu se réinitialise depuis la fiche du membre.
-    Cas invalide	Résultat attendu
-    Fichier qui n’est pas un CSV ou colonnes manquantes	Import refusé (400)
-    Nom vide ou téléphone mal écrit	Ligne signalée, non créée
-    Téléphone en double dans le fichier ou déjà utilisé	Ligne signalée, non créée
-    Import par un compte sans la permission	403
+### Remise des mots de passe
+- Chaque mot de passe temporaire est aléatoire, affiché une seule fois, et doit être changé à la première connexion. Après l’import, la liste (nom, téléphone, mot de passe temporaire) est imprimable et affichée une seule fois.
+- Ensuite (P2), un bouton WhatsApp par membre ouvre un message déjà écrit.
+- Le Dieuwrigne réinitialise le mot de passe de ses membres ; seul le super admin réinitialise celui du Dieuwrigne. Toute réinitialisation ferme les anciennes sessions du compte concerné.
+
+| Cas invalide | Résultat attendu |
+| --- | --- |
+| Fichier qui n’est pas un CSV ou colonnes manquantes | Import refusé (400) |
+| Nom vide ou téléphone mal écrit | Ligne signalée, non créée |
+| Téléphone en double dans le fichier ou déjà utilisé | Ligne signalée, non créée |
+| Import par un compte sans la permission | 403 |

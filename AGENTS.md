@@ -6,10 +6,17 @@
 - Permissions et calculs d'argent vérifiés côté serveur.
 - Jamais de password ni password_hash dans une réponse.
 - Aucune écriture de caisse modifiée ou supprimée : on annule.
-- Chaque règle a des tests valides ET invalides (TDD).
+- Les tests sont écrits avant le code (TDD) ; chaque règle métier a au moins un cas valide et un cas invalide.
 - Jamais de commit de code sur main, branches feat/*.
 - Fusion et déploiement : uniquement après validation humaine.
 - Une dahira n'accède jamais aux données d'une autre (test obligatoire).
+
+## Stratégie de tests
+
+- **Unitaires** : couvrir les règles métier, avec des cas valides et invalides ; les tests sont écrits avant le code.
+- **Intégration** : vérifier les API avec une base PostgreSQL de test.
+- **Bout en bout** : les scénarios et leur exécution sont pris en charge par le `qa-agent`.
+- **À chaque lot** : relancer tous les tests existants (unitaires, intégration et bout en bout), en plus des tests du lot courant.
 
 ## Registre des sous-agents prévus
 
