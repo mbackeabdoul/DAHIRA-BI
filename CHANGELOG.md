@@ -6,7 +6,52 @@ Le format suit les conventions de [Keep a Changelog](https://keepachangelog.com/
 
 ## [Unreleased]
 
-- Lot 1 finalisé sur la branche `feat/lot-1`, en attente de validation humaine avant fusion sur `main`.
+- Lot 2 finalisé sur la branche `feat/lot-2`, en attente de validation humaine avant fusion sur `main`.
+
+## [0.2.0] - 2026-12-31 — Lot 2
+
+### Ajouté
+
+- **Socle documentaire validé Lot 2** :
+  - Jalon **G1-Lot2** : backlog produit du Lot 2 avec arbitrages validés Q1 à Q6 (`context-pack/05-lot2-backlog-po.md`).
+  - Jalon **G2-Lot2** : scénarios Gherkin valides/invalides (`context-pack/06-lot2-scenarios.md`) et architecture + contrat d'API Lot 2 (`context-pack/07-lot2-architecture.md`).
+  - Jalon **G2b-Lot2** : maquettes Sass mensuel, caisse immuable, import CSV et espace membre enrichi (`context-pack/DESIGN.md`, `context-pack/design/`).
+- **Sass mensuel (`backend/src/modules/sass/`, `frontend/src/features/sass/`, `/sass`)** :
+  - Configuration non rétroactive par dahira (`GET`/`PUT /api/v1/sass/config`) : montant mensuel unique en FCFA entier strictement positif (`RM-07`), jour limite d'échéance (`1..28`), seuil de mois impayés avant passage en retard ; toute modification ultérieure du tarif s'applique uniquement à partir du mois suivant (`SassMonthlyRate`).
+  - Enregistrement de paiements complets, partiels ou anticipés/excédentaires (`POST /api/v1/sass/payments`) avec imputation automatique côté serveur (arriérés les plus anciens → mois courant → mois suivants), refus sur membre désactivé (`400 MEMBER_DISABLED`, `RM-13`), unicité de référence de reçu par dahira (`409`, `RM-08`) et création atomique de l'écriture d'entrée en caisse associée.
+  - Exonérations mensuelles individuelles (`POST /api/v1/sass/exemptions`, `DELETE /api/v1/sass/exemptions/:exemptionId`) exclues du calcul de retard et des impayés.
+  - Suivi collectif (`GET /api/v1/sass/overview`) avec taux de cotisation calculés côté serveur, filtrage par mois et par statut (`à jour`, `partiel`, `en retard`, `exonéré`, `en attente`) et séparation explicite des membres désactivés (`disabled`).
+- **Caisse immuable (`backend/src/modules/cash/`, `frontend/src/features/cash/`, `/cash`)** :
+  - Journal financier unique et immuable (`GET /api/v1/cash/entries`) avec filtrage par type (*Sass mensuel*, *Entrée manuelle*, *Dépense*, *Contre-écriture*) et par plage de dates, solde global et totaux agrégés calculés exclusivement côté serveur.
+  - Enregistrement d'entrées manuelles (`POST /api/v1/cash/entries/in`) et de dépenses catégorisées (`POST /api/v1/cash/entries/out`, 7 catégories fermées) avec blocage strict de toute dépense dépassant le solde disponible (`409 INSUFFICIENT_BALANCE`, `RM-11` / Q1).
+  - Immuabilité comptable stricte : `PUT`, `PATCH` et `DELETE` sur `/api/v1/cash/entries/:entryId` retournent systématiquement `405 METHOD_NOT_ALLOWED` (`RM-09`).
+  - Annulation unique par contre-écriture avec motif obligatoire (`POST /api/v1/cash/entries/:entryId/cancel`, `RM-10`) entraînant l'annulation couplée automatique du paiement Sass éventuellement lié et le recalcul immédiat des échéances (Q3).
+- **Import CSV des membres en 3 étapes (`backend/src/modules/members/members-import.service.ts`, `MembersCsvImportModal.tsx`, `/members`)** :
+  - Téléchargement du modèle CSV (`GET /api/v1/members/import/template` : `nom_complet`, `telephone`, `date_adhesion` facultative).
+  - Aperçu ligne par ligne sans écriture en base (`POST /api/v1/members/import/preview`) signalant erreurs de format, doublons internes au fichier et téléphones déjà utilisés sur la plateforme (`RM-06`).
+  - Confirmation sélective des lignes valides (`POST /api/v1/members/import/confirm`, Q4) avec revalidation serveur complète, génération des numéros de membres et remise unique des mots de passe temporaires (`Cache-Control: no-store`, stockés uniquement en état mémoire éphémère côté interface puis purgés à la fermeture/déconnexion, changement obligatoire à la première connexion `RM-03`).
+- **Espace membre enrichi (`/my-space`)** :
+  - Navigation en **3 onglets** : *Ma fiche & Sécurité*, *Mon Sass mensuel* (`GET /api/v1/sass/me`, strictement limité au membre connecté `RM-05`) et *Synthèse caisse* (`GET /api/v1/cash/summary`, totaux mensuels agrégés et solde global uniquement, aucune donnée nominative, Q2).
+- **Suite de tests TDD portée à 116/116 tests verts** :
+  - **67 tests unitaires backend** (`backend/tests/unit/`).
+  - **14 tests d'intégration API PostgreSQL** (`backend/tests/integration/`), incluant concurrence réelle dépenses/annulations, isolation multi-dahiras (`RM-15`), étanchéité super admin (`RM-18`), non-rétroactivité Sass et import CSV.
+  - **21 tests UI frontend** (`frontend/src/__tests__/`).
+  - **14 scénarios E2E Playwright sur Chrome réel** (`e2e/tests/`).
+- **Documentation** :
+  - Création du guide d'utilisation simple et sans jargon par profil utilisateur ([`docs/guide-utilisation.md`](docs/guide-utilisation.md)).
+  - Mise à jour de [`README.md`](README.md) et [`CHANGELOG.md`](CHANGELOG.md) pour le Lot 2.
+
+### Sécurité
+
+- Durcissements appliqués à la suite de la revue de sécurité Lot 2 (`M1`, `M2`, `m1..m4`, `S2`) :
+  - **M1** : application systématique de l'en-tête `Cache-Control: no-store` sur toutes les routes financières `/api/v1/sass/*` et `/api/v1/cash/*` (en complément de `/api/v1/members/import/confirm`).
+  - **M2** : création atomique transactionnelle par lot (`createMembersBatch`) pour la confirmation d'import CSV avec gestion des courses concurrentes sur l'unicité téléphone (`RM-06`) sans compromettre les autres lignes valides, et délai client étendu (`60 s`).
+  - **m1..m4 & S2** : validation stricte des dates calendaires réelles en CSV (`YYYY-MM-DD` et ISO), limite de longueur (`150` caractères) et rejet des caractères de contrôle sur `nom_complet` (`INVALID_FULL_NAME`), renforcement de la garde CSRF sur `Sec-Fetch-Site: cross-site` (`403 FORBIDDEN`), gestion JSON dédiée de l'erreur `413` (`INVALID_CSV`) et contrôle côté interface de la limite de taille CSV (`256 Ko`).
+  - Verrou transactionnel PostgreSQL par dahira (`pg_advisory_xact_lock`) empêchant tout solde négatif (`RM-11`) et toute double annulation (`RM-10`) sous requêtes concurrentes.
+
+### Corrigé
+
+- **`ANO-QA-01`** : alignement entre l'affichage et le filtrage des statuts Sass mensuels sur `/sass` afin qu'un mois déjà réglé ou exonéré conserve son statut propre tandis que d'éventuels mois d'arriérés restent signalés distinctement.
 
 ## [0.1.0] - 2026-12-31 — Lot 1
 

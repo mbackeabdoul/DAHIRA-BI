@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Building2, LogOut, Shield, User, Users } from 'lucide-react';
+import { Building2, Coins, Landmark, LogOut, Shield, User, Users } from 'lucide-react';
 
 interface NavItem {
   to: string;
@@ -15,6 +15,7 @@ interface AppShellProps {
   userName: string;
   userBadge: string;
   canManageMembers?: boolean;
+  canManageFinances?: boolean;
   isDieuwrigne?: boolean;
   onLogout: () => void;
   children: ReactNode;
@@ -27,6 +28,7 @@ export function AppShell({
   userName,
   userBadge,
   canManageMembers = false,
+  canManageFinances = false,
   isDieuwrigne = false,
   onLogout,
   children,
@@ -41,6 +43,12 @@ export function AppShell({
         ]
       : [
           ...(canManageMembers ? [{ to: '/members', label: 'Membres', icon: Users }] : []),
+          ...(canManageFinances
+            ? [
+                { to: '/sass', label: 'Sass mensuel', icon: Coins },
+                { to: '/cash', label: 'Caisse', icon: Landmark },
+              ]
+            : []),
           ...(isDieuwrigne ? [{ to: '/roles', label: 'Rôles', icon: Shield }] : []),
           { to: '/my-space', label: 'Mon espace', icon: User },
         ];

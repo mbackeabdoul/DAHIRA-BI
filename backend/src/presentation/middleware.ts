@@ -28,6 +28,17 @@ export function createCsrfOriginGuard(frontendOrigin: string) {
       return;
     }
 
+    const secFetchSite = (
+      req.get('sec-fetch-site') ??
+      (typeof req.headers?.['sec-fetch-site'] === 'string'
+        ? req.headers['sec-fetch-site']
+        : undefined)
+    )?.toLowerCase();
+    if (secFetchSite === 'cross-site') {
+      next(new DomainError(403, 'FORBIDDEN', 'Origine de requête non autorisée.'));
+      return;
+    }
+
     const originHeader = req.get('origin');
     if (originHeader) {
       if (originHeader !== expectedOrigin) {
@@ -130,6 +141,7 @@ export function errorHandler(
       ...(err.retryAfterSeconds !== undefined
         ? { retryAfterSeconds: err.retryAfterSeconds }
         : {}),
+      ...(err.details ?? {}),
     });
     return;
   }
@@ -142,6 +154,19 @@ export function errorHandler(
     res.status(400).json({
       code: 'VALIDATION_ERROR',
       message: 'Corps de requête JSON invalide.',
+    });
+    return;
+  }
+
+  const httpErr = err as { status?: unknown; statusCode?: unknown; type?: unknown } | null;
+  if (
+    httpErr &&
+    typeof httpErr === 'object' &&
+    (httpErr.status === 413 || httpErr.statusCode === 413 || httpErr.type === 'entity.too.large')
+  ) {
+    res.status(413).json({
+      code: 'INVALID_CSV',
+      message: 'Le fichier ou la requête dépasse la taille maximale autorisée (256 Ko).',
     });
     return;
   }

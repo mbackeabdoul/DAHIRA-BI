@@ -18,6 +18,12 @@ describe.skipIf(!testDbUrl)('Integration PostgreSQL — Lot 1 API (RM-01..RM-06,
 
   async function resetDatabase() {
     await prisma.$transaction([
+      prisma.sassPaymentAllocation.deleteMany(),
+      prisma.sassPayment.deleteMany(),
+      prisma.sassExemption.deleteMany(),
+      prisma.cashEntry.deleteMany(),
+      prisma.sassMonthlyRate.deleteMany(),
+      prisma.sassConfig.deleteMany(),
       prisma.roleAssignment.deleteMany(),
       prisma.rolePermission.deleteMany(),
       prisma.role.deleteMany(),

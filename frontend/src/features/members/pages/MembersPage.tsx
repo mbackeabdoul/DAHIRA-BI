@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { FileSpreadsheet, Plus, Search } from 'lucide-react';
 import { ApiError } from '../../../api/httpClient';
 import type { MemberItem } from '../../../api/types';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
@@ -7,6 +7,7 @@ import { TemporaryPasswordModal } from '../../../components/TemporaryPasswordMod
 import { useAssignRole, useRemoveRole, useRolesList } from '../../roles/hooks/useRoles';
 import { MemberDetailPanel } from '../components/MemberDetailPanel';
 import { MemberFormModal } from '../components/MemberFormModal';
+import { MembersCsvImportModal } from '../components/MembersCsvImportModal';
 import { MembersList } from '../components/MembersList';
 import {
   useCreateMember,
@@ -36,6 +37,7 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
     memberName: string;
     temporaryPassword: string;
   } | null>(null);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
 
   const membersQuery = useMembersList({
     search: search.trim() || undefined,
@@ -134,6 +136,17 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
               {st === 'all' ? 'Tous' : st === 'active' ? 'Actifs' : 'Désactivés'}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setActionError(null);
+              setCsvImportOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#14532D] bg-white text-[#14532D] text-sm font-semibold hover:bg-[#14532D]/5 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Importer CSV</span>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -259,6 +272,8 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
           }}
         />
       )}
+
+      {csvImportOpen && <MembersCsvImportModal onClose={() => setCsvImportOpen(false)} />}
     </div>
   );
 }

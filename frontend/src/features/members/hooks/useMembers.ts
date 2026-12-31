@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { membersApi } from '../../../api/members.api';
+import { SASS_QUERY_KEY } from '../../sass/hooks/useSass';
 
 export const MEMBERS_QUERY_KEY = ['members'] as const;
 
@@ -22,7 +23,10 @@ export function useCreateMember() {
   return useMutation({
     mutationFn: (payload: { fullName: string; phone: string; joinedAt?: string }) =>
       membersApi.create(payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: SASS_QUERY_KEY });
+    },
   });
 }
 
@@ -33,7 +37,10 @@ export function useUpdateMember() {
       memberId: string;
       payload: { fullName?: string; phone?: string; joinedAt?: string };
     }) => membersApi.update(args.memberId, args.payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: SASS_QUERY_KEY });
+    },
   });
 }
 
@@ -42,7 +49,10 @@ export function useUpdateMemberStatus() {
   return useMutation({
     mutationFn: (args: { memberId: string; status: 'active' | 'disabled' }) =>
       membersApi.updateStatus(args.memberId, args.status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: SASS_QUERY_KEY });
+    },
   });
 }
 

@@ -16,6 +16,19 @@ export interface MemberTargetRecord {
   accountType: 'dieuwrigne' | 'member';
 }
 
+export interface CreateMemberBatchRowInput {
+  rowNumber: number;
+  fullName: string;
+  phone: string;
+  passwordHash: string;
+  joinedAt: Date;
+}
+
+export interface CreateMembersBatchResult {
+  created: Array<{ rowNumber: number; member: MemberDto }>;
+  skippedPhones: string[];
+}
+
 export interface MembersRepository {
   findManyByDahira(
     dahiraId: string,
@@ -25,6 +38,7 @@ export interface MembersRepository {
   findByIdAndDahira(memberId: string, dahiraId: string): Promise<MemberDto | null>;
   findTargetByIdAndDahira(memberId: string, dahiraId: string): Promise<MemberTargetRecord | null>;
   existsAccountByPhone(phone: string): Promise<boolean>;
+  findExistingPhones(phones: readonly string[]): Promise<Set<string>>;
   createMember(input: {
     dahiraId: string;
     fullName: string;
@@ -32,6 +46,10 @@ export interface MembersRepository {
     passwordHash: string;
     joinedAt: Date;
   }): Promise<MemberDto>;
+  createMembersBatch(input: {
+    dahiraId: string;
+    rows: CreateMemberBatchRowInput[];
+  }): Promise<CreateMembersBatchResult>;
   updateMember(input: {
     memberId: string;
     accountId: string;

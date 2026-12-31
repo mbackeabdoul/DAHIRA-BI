@@ -7,9 +7,20 @@ export type ErrorCode =
   | 'DAHIRA_SUSPENDED'
   | 'PASSWORD_CHANGE_REQUIRED'
   | 'NOT_FOUND'
+  | 'METHOD_NOT_ALLOWED'
   | 'PHONE_ALREADY_EXISTS'
   | 'ROLE_NAME_ALREADY_EXISTS'
   | 'CANNOT_DISABLE_DIEUWRIGNE'
+  | 'RECEIPT_REFERENCE_ALREADY_EXISTS'
+  | 'INSUFFICIENT_BALANCE'
+  | 'ALREADY_CANCELLED'
+  | 'CANNOT_CANCEL_REVERSAL'
+  | 'EXEMPTION_ALREADY_EXISTS'
+  | 'MONTH_ALREADY_PAID'
+  | 'MEMBER_DISABLED'
+  | 'SASS_NOT_CONFIGURED'
+  | 'INVALID_CSV'
+  | 'NO_VALID_ROWS'
   | 'RATE_LIMITED'
   | 'INTERNAL_ERROR';
 
@@ -17,18 +28,21 @@ export class DomainError extends Error {
   public readonly statusCode: number;
   public readonly code: ErrorCode;
   public readonly retryAfterSeconds?: number;
+  public readonly details?: Record<string, unknown>;
 
   constructor(
     statusCode: number,
     code: ErrorCode,
     message: string,
     retryAfterSeconds?: number,
+    details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'DomainError';
     this.statusCode = statusCode;
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.details = details;
   }
 }
 
@@ -117,6 +131,24 @@ export function assertCanReadMember(
     403,
     'FORBIDDEN',
     'Vous ne pouvez consulter que votre propre fiche.',
+  );
+}
+
+export function assertCanReadMemberSass(
+  actorMemberId: string | null,
+  targetMemberId: string,
+  effectivePermissions: readonly PermissionId[],
+): void {
+  if (actorMemberId && actorMemberId === targetMemberId) {
+    return;
+  }
+  if (effectivePermissions.includes('finances:manage')) {
+    return;
+  }
+  throw new DomainError(
+    403,
+    'FORBIDDEN',
+    'Vous ne pouvez consulter que votre propre situation Sass.',
   );
 }
 
