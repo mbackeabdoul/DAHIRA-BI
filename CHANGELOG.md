@@ -6,7 +6,53 @@ Le format suit les conventions de [Keep a Changelog](https://keepachangelog.com/
 
 ## [Unreleased]
 
-- Lot 2 finalisé sur la branche `feat/lot-2`, en attente de validation humaine avant fusion sur `main`.
+- Lot 3 finalisé sur la branche `feat/lot-3`, en attente de validation humaine avant fusion sur `main`.
+
+## [0.3.0] — Lot 3 : Collectes, Diayante, Rapports mensuels & Cartes de membre
+
+### Ajouté
+
+- **Socle documentaire validé Lot 3** :
+  - Jalon **G1-Lot3** : backlog produit du Lot 3 et arbitrages validés Q1 à Q6 (`context-pack/08-lot3-backlog-po.md`).
+  - Jalon **G2-Lot3** : scénarios Gherkin valides/invalides (`context-pack/09-lot3-scenarios.md`) et architecture technique + contrat d'API Lot 3 (`context-pack/10-lot3-architecture.md`).
+  - Jalon **G2b-Lot3** : maquettes Collectes, Diayante, Rapports mensuels et Cartes de membre (`context-pack/DESIGN.md`, `context-pack/design/`).
+- **Collectes — Sass événementiels et personnalisés (`backend/src/modules/collections/`, `frontend/src/features/collections/`, `/collections`)** :
+  - Création et suivi de collectes (`GET`/`POST /api/v1/collections`, `GET /api/v1/collections/:collectionId`) avec objectif global libre et/ou montant cible identique par participant (`RM-07`, Q2), date limite, caractère obligatoire ou facultatif, et périmètre au choix : **tous les membres actifs** (`all_active`) ou **sélection ciblée** (`selected`).
+  - Enregistrement de paiements complets ou partiels (`POST /api/v1/collections/:collectionId/payments`) reliés atomiquement à une écriture d'entrée en caisse de type dédié `collection`, avec référence de reçu unique par dahira (`RM-08`) et refus sur membre désactivé (`400 MEMBER_DISABLED`, `RM-13`).
+  - Suivi de progression 100 % côté serveur (total collecté, objectif effectif, reste à collecter, pourcentage, filtrage des participants `payé` / `partiel` / `non payé` et séparation des membres désactivés).
+  - **Clôture définitive (`RM-12`, Q3)** : `POST /api/v1/collections/:collectionId/close` fige les participants et ferme définitivement la collecte sans réouverture possible (`409 COLLECTION_CLOSED` sur toute tentative de paiement ultérieur ; `409 COLLECTION_ALREADY_CLOSED` en cas de double clôture).
+- **Diayante — dons volontaires (`backend/src/modules/diayante/`, `frontend/src/features/diayante/`, `/diayante`)** :
+  - Gestion de campagnes/causes Diayante ouvertes ou clôturées (`GET`/`POST /api/v1/diayante/campaigns`, `POST /api/v1/diayante/campaigns/:campaignId/close`) et support des dons sur cause libre.
+  - Double flux validé en **Q1** :
+    - **Déclaration de promesse par le membre** (`POST /api/v1/diayante/declarations`) en statut `pending` sans écriture de caisse tant que les fonds ne sont pas reçus ;
+    - **Confirmation par la trésorerie** (`POST /api/v1/diayante/donations/:donationId/confirm`, `finances:manage`) avec référence de reçu unique (`RM-08`) créant atomiquement l'écriture de caisse `diayante` ;
+    - **Saisie directe** (`POST /api/v1/diayante/donations`, `finances:manage`) pour les dons volontaires remis directement sur place.
+  - Vue globale filtrable pour les gestionnaires (`GET /api/v1/diayante/donations`) et vue personnelle pour chaque membre (`GET /api/v1/diayante/me`).
+- **Caisse étendue & annulation couplée unifiée (`backend/src/modules/cash/`, `frontend/src/features/cash/`, `/cash`)** :
+  - Extension du journal immuable (`GET /api/v1/cash/entries`), des filtres et des totaux agrégés (dont `/api/v1/cash/summary`) aux types d'entrées dédiés **`collection`** et **`diayante`**.
+  - **Annulation couplée unifiée (Q4, `RM-10`)** : `POST /api/v1/cash/entries/:entryId/cancel` annule atomiquement la contre-écriture en caisse **et** l'opération métier associée — qu'il s'agisse d'un paiement Sass mensuel, d'un versement de Collecte ou d'un don Diayante — avec recalcul immédiat du solde, de l'avancement de collecte, de l'historique membre et du rapport mensuel.
+- **Rapports financiers mensuels & export CSV (`backend/src/modules/cash/cash-report.*`, `frontend/src/features/reports/`, `/reports`)** :
+  - Génération 100 % côté serveur (`GET /api/v1/cash/reports/monthly?month=YYYY-MM`) garantissant l'égalité comptable exacte `solde d'ouverture + variation nette = solde de clôture` (0 FCFA d'écart avec la caisse), avec ventilation des entrées par nature, des dépenses par catégorie et détail des annulations/contre-écritures du mois.
+  - Vue imprimable A4 / export PDF propre depuis le navigateur (`@media print` masquant la navigation, Q5).
+  - Export CSV serveur (`GET /api/v1/cash/reports/monthly/export?month=YYYY-MM`) en UTF-8 BOM avec séparateur `;`, en-tête `Cache-Control: no-store` et neutralisation anti-injection de formules (`=`, `+`, `-`, `@`, `\t`, `\r`).
+- **Cartes de membre numériques avec QR code (`backend/src/modules/members/member-card.service.ts`, `frontend/src/features/members/`)** :
+  - Consultation et impression au format carte bancaire par le membre lui-même (`GET /api/v1/members/me/card`) ou par un gestionnaire `members:manage` (`GET /api/v1/members/:memberId/card`, contrôle de droits exécuté avant toute requête DB).
+  - Génération **locale côté client d'un QR code SVG** via `qrcode` (zéro appel réseau externe), encodant uniquement des données d'identification non sensibles (`{ v, dahira, memberNumber, fullName, joinedAt }` — jamais téléphone, secret ni donnée financière) et refus d'émission pour tout membre désactivé (`400 MEMBER_DISABLED`, Q6).
+- **Espace membre enrichi (`/my-space` en 6 onglets)** :
+  - *Ma fiche & Sécurité*, *Mon Sass mensuel*, *Collectes* (`GET /api/v1/collections/me`), *Diayante* (`GET /api/v1/diayante/me` + déclaration de promesse), *Ma carte* (carte numérique + impression) et *Synthèse caisse* (totaux globaux agrégés).
+- **Règle qualité permanente `≤ 300 lignes/fichier` (`AGENTS.md`)** :
+  - Découpage modulaire strict de tous les nouveaux fichiers de code et de tests (`*.ts`, `*.tsx`, `*.mjs`) en sous-modules cohérents : domaine pur, dépôts lecture/écriture séparés, verrou financier partagé (`finance-lock.ts`), composants/modales dédiés et suites de tests découpées par périmètre.
+- **Suites de tests et documentation** :
+  - Extension des 4 suites de tests (unitaires backend par domaine, intégration PostgreSQL par module + concurrence + isolation/RBAC, UI frontend et E2E Playwright).
+  - Mise à jour de [`README.md`](README.md), [`CHANGELOG.md`](CHANGELOG.md) et [`docs/guide-utilisation.md`](docs/guide-utilisation.md) pour le Lot 3.
+
+### Sécurité
+
+- Application généralisée de `Cache-Control: no-store` sur l'ensemble des routes financières (`/api/v1/collections/*`, `/api/v1/diayante/*`, `/api/v1/cash/*` dont les rapports mensuels et l'export CSV) et sur les routes de cartes de membre (`/api/v1/members/me/card`, `/api/v1/members/:memberId/card`).
+- Verrou transactionnel PostgreSQL partagé par dahira (`pg_advisory_xact_lock('finance', dahiraId)`) garantissant l'absence de course critique entre paiement et clôture de collecte (`RM-12`), la protection contre la double confirmation Diayante, l'absence de solde négatif (`RM-11`) et l'unicité de l'annulation couplée (`RM-10`).
+- Neutralisation systématique anti-injection de formules CSV sur toutes les cellules textuelles exportées.
+- QR code strictement non sensible généré localement côté client en SVG pur (sans `dangerouslySetInnerHTML` ni service tiers) et refus d'émission de carte pour les comptes `disabled` (Q6).
+- Couverture complète des règles d'isolation multi-dahiras (`RM-15`), permissions serveur (`RM-04`/`RM-05`), changement de mot de passe obligatoire (`RM-03`), dahira suspendue (`RM-16`) et étanchéité totale super admin (`RM-18`) sur toutes les routes du Lot 3.
 
 ## [0.2.0] - 2026-12-31 — Lot 2
 

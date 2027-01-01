@@ -231,6 +231,11 @@ describe('Frontend TDD — Lot 3 C2 : Carte membre QR SVG local & /my-space enri
       expect(cardSpy).toHaveBeenCalledWith('m-active', expect.any(AbortSignal));
       expect(within(dialog).getByText('Dahira Al-Azhar')).toBeInTheDocument();
     });
+    await userEvent.click(within(dialog).getAllByRole('button', { name: /Fermer/i })[0]);
+
+    // Selecting disabled member displays clear informational notice in detail panel
+    await userEvent.click(screen.getByText('Ibrahima Fall'));
+    expect(screen.getByText(/Carte de membre indisponible \(compte désactivé\)/i)).toBeInTheDocument();
   });
 
   it('L3-05, L3-08, L3-13: MySpacePage exposes Collectes, Diayante (with DeclareDiayanteModal) and Ma carte tabs', async () => {

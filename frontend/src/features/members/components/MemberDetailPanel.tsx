@@ -127,16 +127,22 @@ export function MemberDetailPanel({
       </div>
 
       <div className="space-y-2.5 pt-2 border-t border-[#E5E2D9]">
-        {onOpenCard && member.status === 'active' && (
-          <button
-            type="button"
-            onClick={() => onOpenCard(member)}
-            className="w-full py-2.5 px-4 rounded-xl border border-[#C9A227] bg-[#FAF8F3] text-[#14532D] text-sm font-semibold hover:bg-[#C9A227]/15 inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <CreditCard className="w-4 h-4" />
-            <span>Afficher la carte de membre</span>
-          </button>
-        )}
+        {onOpenCard &&
+          (member.status === 'active' ? (
+            <button
+              type="button"
+              onClick={() => onOpenCard(member)}
+              className="w-full py-2.5 px-4 rounded-xl border border-[#C9A227] bg-[#FAF8F3] text-[#14532D] text-sm font-semibold hover:bg-[#C9A227]/15 inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <CreditCard className="w-4 h-4" />
+              <span>Afficher la carte de membre</span>
+            </button>
+          ) : (
+            <div className="w-full py-2.5 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-medium inline-flex items-center justify-center gap-2">
+              <CreditCard className="w-4 h-4 shrink-0 text-slate-400" />
+              <span>Carte de membre indisponible (compte désactivé)</span>
+            </div>
+          ))}
 
         {(isDieuwrigne || member.accountType !== 'dieuwrigne') && (
           <button

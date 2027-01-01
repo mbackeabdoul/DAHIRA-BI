@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { membersApi } from '../../../api/members.api';
+import { FINANCE_ACTIVE_MEMBERS_QUERY_KEY } from '../../cash/financeMembersApi';
+import { COLLECTIONS_QUERY_KEY } from '../../collections/collectionsApi';
 import { SASS_QUERY_KEY } from '../../sass/hooks/useSass';
 
 export const MEMBERS_QUERY_KEY = ['members'] as const;
@@ -26,6 +28,8 @@ export function useCreateMember() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: SASS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: COLLECTIONS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: FINANCE_ACTIVE_MEMBERS_QUERY_KEY });
     },
   });
 }
@@ -40,6 +44,8 @@ export function useUpdateMember() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: SASS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: COLLECTIONS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: FINANCE_ACTIVE_MEMBERS_QUERY_KEY });
     },
   });
 }
@@ -52,6 +58,8 @@ export function useUpdateMemberStatus() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: MEMBERS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: SASS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: COLLECTIONS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: FINANCE_ACTIVE_MEMBERS_QUERY_KEY });
     },
   });
 }

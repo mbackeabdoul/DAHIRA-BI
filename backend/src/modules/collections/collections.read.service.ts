@@ -55,6 +55,7 @@ export function buildCollectionComputed(
       amount: p.amount,
       status: p.status,
     })),
+    collectionStatus: collection.status,
   });
 
   const summaryDto: CollectionSummaryDto = {

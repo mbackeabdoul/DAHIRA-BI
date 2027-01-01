@@ -64,6 +64,8 @@ describe('Domain: Collections validation, progression and closure guards (L3-01.
       { name: 'Collecte sélection vide', targetAmount: 10000, scope: 'selected', participantMemberIds: [] },
       { name: 'Collecte scope invalide', targetAmount: 10000, scope: 'everyone' },
       { name: 'Collecte date invalide', targetAmount: 10000, dueDate: 'not-a-date' },
+      { name: 'Collecte booléen string', targetAmount: 10000, isMandatory: 'false' as unknown as boolean },
+      { name: 'Collecte booléen nombre', targetAmount: 10000, isMandatory: 1 as unknown as boolean },
     ];
 
     for (const input of invalidInputs) {
@@ -164,6 +166,28 @@ describe('Domain: Collections validation, progression and closure guards (L3-01.
       paidAmount: 0,
       status: 'unpaid',
     });
+  });
+
+  it('freezes effectiveTargetAmount and progressPercent on closed collections when a participant is later disabled (Q3)', () => {
+    const progress = computeCollectionProgress({
+      targetAmount: null,
+      amountPerMember: 5000,
+      collectionStatus: 'closed',
+      participants: [
+        { memberId: 'm1', memberStatus: 'active' },
+        { memberId: 'm2', memberStatus: 'active' },
+        { memberId: 'm3', memberStatus: 'disabled' },
+      ],
+      payments: [
+        { memberId: 'm1', amount: 5000, status: 'active' },
+        { memberId: 'm2', amount: 5000, status: 'active' },
+      ],
+    });
+
+    expect(progress.effectiveTargetAmount).toBe(15000);
+    expect(progress.totalCollected).toBe(10000);
+    expect(progress.remainingAmount).toBe(5000);
+    expect(progress.progressPercent).toBe(67);
   });
 
   it('enforces RM-12 / Q3 permanent closure guards on payment and double close', () => {

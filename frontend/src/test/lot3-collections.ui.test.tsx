@@ -7,12 +7,13 @@ import { cashApi } from '../api/cash.api';
 import { ApiError } from '../api/httpClient';
 import { membersApi } from '../api/members.api';
 import type { CashEntriesResponse } from '../api/types';
+import { financeMembersApi } from '../features/cash/financeMembersApi';
 import { CashPage } from '../features/cash/pages/CashPage';
 import { collectionsApi } from '../features/collections/collectionsApi';
 import { CollectionsPage } from '../features/collections/CollectionsPage';
 import {
-  activeMembersFixture,
   closedCollectionFixture,
+  financeActiveMembersFixture,
   makeCashEntryFixture,
   openCollectionDetailFixture,
   openCollectionFixture,
@@ -60,9 +61,13 @@ describe('Frontend TDD — Lot 3 C1 : Collectes & mise à jour Caisse', () => {
     });
   });
 
-  it('L3-01: opens CreateCollectionModal and submits selected scope with active members', async () => {
+  it('L3-01: opens CreateCollectionModal using fetchActiveFinanceMembers (never membersApi.list) and shows load error', async () => {
     vi.spyOn(collectionsApi, 'list').mockResolvedValue([]);
-    vi.spyOn(membersApi, 'list').mockResolvedValue(activeMembersFixture);
+    const membersListSpy = vi.spyOn(membersApi, 'list');
+    const financeMembersSpy = vi
+      .spyOn(financeMembersApi, 'fetchActiveFinanceMembers')
+      .mockRejectedValueOnce(new ApiError(500, 'INTERNAL_ERROR', 'Erreur chargement membres actifs.'))
+      .mockResolvedValueOnce(financeActiveMembersFixture);
     const createSpy = vi.spyOn(collectionsApi, 'create').mockResolvedValue(openCollectionFixture);
 
     renderWithQuery(<CollectionsPage />);
@@ -71,7 +76,17 @@ describe('Frontend TDD — Lot 3 C1 : Collectes & mise à jour Caisse', () => {
     });
 
     await userEvent.click(screen.getByRole('button', { name: /Nouvelle collecte/i }));
-    const dialog = screen.getByRole('dialog');
+    let dialog = screen.getByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Portée/i), 'selected');
+
+    await waitFor(() => {
+      expect(within(dialog).getByText(/Erreur chargement membres actifs/i)).toBeInTheDocument();
+    });
+    expect(membersListSpy).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Annuler$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Nouvelle collecte/i }));
+    dialog = screen.getByRole('dialog');
 
     await userEvent.type(within(dialog).getByLabelText(/Nom de la collecte/i), 'Achat sono');
     await userEvent.type(within(dialog).getByLabelText(/Objectif global/i), '50000');
@@ -80,6 +95,8 @@ describe('Frontend TDD — Lot 3 C1 : Collectes & mise à jour Caisse', () => {
     await waitFor(() => {
       expect(within(dialog).getByText(/Aminata Ndiaye/i)).toBeInTheDocument();
     });
+    expect(financeMembersSpy).toHaveBeenCalled();
+    expect(membersListSpy).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByLabelText(/Aminata Ndiaye/i));
     await userEvent.click(within(dialog).getByRole('button', { name: /Créer la collecte/i }));
 
@@ -95,9 +112,32 @@ describe('Frontend TDD — Lot 3 C1 : Collectes & mise à jour Caisse', () => {
     });
   });
 
-  it('L3-02 & L3-03 & RM-08: opens detail separating disabled accounts, records payment and shows server errors', async () => {
+  it('L3-02 & L3-03 & RM-08: opens detail separating disabled accounts, keeps payment selector independent of filter, records payment', async () => {
+    const detailWithUnpaid = {
+      ...openCollectionDetailFixture,
+      summary: { ...openCollectionDetailFixture.summary, activeParticipantsCount: 3, unpaidActiveCount: 1 },
+      participants: [
+        ...openCollectionDetailFixture.participants,
+        {
+          memberId: 'm-4',
+          fullName: 'Oumar Ba',
+          memberNumber: 'DH-004',
+          memberStatus: 'active' as const,
+          expectedAmount: 5000,
+          paidAmount: 0,
+          remainingAmount: 5000,
+          status: 'unpaid' as const,
+        },
+      ],
+    };
     vi.spyOn(collectionsApi, 'list').mockResolvedValue([openCollectionFixture]);
-    vi.spyOn(collectionsApi, 'getDetail').mockResolvedValue(openCollectionDetailFixture);
+    vi.spyOn(collectionsApi, 'getDetail').mockImplementation(async (_id, params) => {
+      if (!params?.participantStatus) return detailWithUnpaid;
+      return {
+        ...detailWithUnpaid,
+        participants: detailWithUnpaid.participants.filter((p) => p.status === params.participantStatus),
+      };
+    });
     const paySpy = vi
       .spyOn(collectionsApi, 'recordPayment')
       .mockRejectedValueOnce(
@@ -120,12 +160,20 @@ describe('Frontend TDD — Lot 3 C1 : Collectes & mise à jour Caisse', () => {
     expect(within(detailDialog).getAllByText(/Compte désactivé/i).length).toBeGreaterThan(0);
     expect(within(detailDialog).getAllByText(/Partiel/i).length).toBeGreaterThan(0);
 
+    // Filter participants table on "Payés" -> unpaid active member "Oumar Ba" must remain available in payment modal
+    await userEvent.click(within(detailDialog).getByRole('button', { name: /^Payés$/i }));
+    await waitFor(() => {
+      expect(within(detailDialog).queryByText('Oumar Ba')).not.toBeInTheDocument();
+    });
+
     await userEvent.click(within(detailDialog).getByRole('button', { name: /Enregistrer un paiement/i }));
     const dialogs = screen.getAllByRole('dialog');
     const payDialog = dialogs[dialogs.length - 1];
 
     const memberSelect = within(payDialog).getByLabelText(/Membre actif/i);
     expect(within(memberSelect).queryByText(/Ibrahima Fall/i)).not.toBeInTheDocument();
+    expect(within(memberSelect).getByText(/Oumar Ba/i)).toBeInTheDocument();
+    expect(within(memberSelect).getByText(/Moussa Diop/i)).toBeInTheDocument();
 
     await userEvent.selectOptions(memberSelect, 'm-2');
     await userEvent.clear(within(payDialog).getByLabelText(/Montant \(FCFA\)/i));

@@ -1,7 +1,11 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, X } from 'lucide-react';
-import { membersApi } from '../../api/members.api';
+import {
+  FINANCE_ACTIVE_MEMBERS_QUERY_KEY,
+  fetchActiveFinanceMembers,
+} from '../cash/financeMembersApi';
+import { CollectionMemberPicker } from './CollectionMemberPicker';
 import {
   COLLECTIONS_QUERY_KEY,
   collectionsApi,
@@ -30,8 +34,8 @@ export function CreateCollectionModal({ onClose, onCreated }: CreateCollectionMo
   const [localError, setLocalError] = useState<string | null>(null);
 
   const membersQuery = useQuery({
-    queryKey: ['members', 'active-for-collection'],
-    queryFn: ({ signal }) => membersApi.list({ status: 'active' }, signal),
+    queryKey: FINANCE_ACTIVE_MEMBERS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchActiveFinanceMembers(signal),
     enabled: scope === 'selected',
   });
 
@@ -240,37 +244,20 @@ export function CreateCollectionModal({ onClose, onCreated }: CreateCollectionMo
           </div>
 
           {scope === 'selected' && (
-            <div className="rounded-xl border border-[#E5E2D9] bg-[#FAF8F3] p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#404A3B]">
-                <span>Membres actifs concernés</span>
-                <span>{selectedIds.length} sélectionné(s)</span>
-              </div>
-              {membersQuery.isLoading ? (
-                <p className="text-xs text-[#707A6A]">Chargement des membres actifs…</p>
-              ) : (membersQuery.data ?? []).length === 0 ? (
-                <p className="text-xs text-[#707A6A]">Aucun membre actif disponible.</p>
-              ) : (
-                <div className="max-h-40 overflow-y-auto divide-y divide-[#E5E2D9] bg-white rounded-lg border border-[#E5E2D9]">
-                  {(membersQuery.data ?? []).map((member) => (
-                    <label
-                      key={member.id}
-                      className="flex items-center gap-2.5 px-3 py-2 text-sm text-[#181D16] hover:bg-[#FAF8F3] cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(member.id)}
-                        onChange={() => toggleMember(member.id)}
-                        className="w-4 h-4 accent-[#14532D]"
-                      />
-                      <span className="font-medium">{member.fullName}</span>
-                      <span className="text-xs font-mono text-[#707A6A] ml-auto">
-                        {member.memberNumber}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
+            <CollectionMemberPicker
+              members={membersQuery.data ?? []}
+              selectedIds={selectedIds}
+              isLoading={membersQuery.isLoading}
+              errorMessage={
+                membersQuery.error
+                  ? getCollectionApiErrorMessage(
+                      membersQuery.error,
+                      'Impossible de charger la liste des membres actifs.',
+                    )
+                  : null
+              }
+              onToggleMember={toggleMember}
+            />
           )}
 
           <div className="flex items-center justify-end gap-3 pt-2">

@@ -7,7 +7,10 @@ import {
 } from '../../domain/financial-report.js';
 import { getCurrentYearMonthAndDay } from '../../domain/sass.js';
 import type { AuthenticatedContext } from '../auth/auth.repository.js';
-import type { CashReportRepository } from './cash-report.repository.js';
+import type {
+  CashReportRepository,
+  FinanceActiveMemberDto,
+} from './cash-report.repository.js';
 
 function resolveReportMonth(monthParam: unknown, now: Date): string {
   if (monthParam === undefined) {
@@ -74,5 +77,13 @@ export class CashReportService {
       filename: `rapport-financier-${month}.csv`,
       csv,
     };
+  }
+
+  async listActiveMembers(
+    actor: AuthenticatedContext,
+  ): Promise<{ members: FinanceActiveMemberDto[] }> {
+    assertHasPermission(actor.permissions, 'finances:manage');
+    const members = await this.repo.listActiveMembersForFinance(actor.dahiraId!);
+    return { members };
   }
 }

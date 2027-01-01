@@ -1,8 +1,11 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HandCoins, X } from 'lucide-react';
-import { membersApi } from '../../api/members.api';
 import { getTodayDateInput } from '../../lib/format';
+import {
+  FINANCE_ACTIVE_MEMBERS_QUERY_KEY,
+  fetchActiveFinanceMembers,
+} from '../cash/financeMembersApi';
 import { CASH_QUERY_KEY } from '../cash/hooks/useCash';
 import {
   DIAYANTE_QUERY_KEY,
@@ -27,8 +30,8 @@ export function DirectDonationModal({
   const qc = useQueryClient();
 
   const membersQuery = useQuery({
-    queryKey: ['members', 'active-for-diayante'],
-    queryFn: ({ signal }) => membersApi.list({ status: 'active' }, signal),
+    queryKey: FINANCE_ACTIVE_MEMBERS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchActiveFinanceMembers(signal),
   });
 
   const activeMembers = membersQuery.data ?? [];
@@ -90,11 +93,19 @@ export function DirectDonationModal({
     });
   }
 
+  const membersLoadError = membersQuery.error
+    ? getDiayanteApiErrorMessage(
+        membersQuery.error,
+        'Impossible de charger la liste des membres actifs.',
+      )
+    : null;
+
   const displayError =
     localError ??
     (directMutation.error
       ? getDiayanteApiErrorMessage(directMutation.error, 'Enregistrement du don impossible.')
-      : null);
+      : null) ??
+    membersLoadError;
 
   return (
     <div

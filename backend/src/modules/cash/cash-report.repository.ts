@@ -7,6 +7,12 @@ import type {
 } from '../../domain/cash.js';
 import type { MonthlyReportCashEntryInput } from '../../domain/financial-report.js';
 
+export interface FinanceActiveMemberDto {
+  id: string;
+  fullName: string;
+  memberNumber: string;
+}
+
 export interface MonthlyReportRawData {
   dahira: { name: string; city: string };
   openingBalance: number;
@@ -19,6 +25,7 @@ export interface CashReportRepository {
     start: Date,
     endExclusive: Date,
   ): Promise<MonthlyReportRawData>;
+  listActiveMembersForFinance(dahiraId: string): Promise<FinanceActiveMemberDto[]>;
 }
 
 export class PrismaCashReportRepository implements CashReportRepository {
@@ -100,5 +107,23 @@ export class PrismaCashReportRepository implements CashReportRepository {
       openingBalance: openingIn - openingOut,
       monthEntries,
     };
+  }
+
+  async listActiveMembersForFinance(dahiraId: string): Promise<FinanceActiveMemberDto[]> {
+    const rows = await this.prisma.member.findMany({
+      where: { dahiraId, status: 'active' },
+      select: {
+        id: true,
+        memberNumber: true,
+        account: { select: { fullName: true } },
+      },
+      orderBy: [{ account: { fullName: 'asc' } }, { memberNumber: 'asc' }],
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      fullName: row.account.fullName,
+      memberNumber: row.memberNumber,
+    }));
   }
 }

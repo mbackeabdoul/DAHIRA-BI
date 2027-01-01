@@ -1,10 +1,16 @@
 import type { CashEntryDto, MemberItem } from '../api/types';
+import type { FinanceActiveMemberDto } from '../features/cash/financeMembersApi';
 import type { CollectionDetailDto, CollectionSummaryDto } from '../features/collections/collectionsApi';
 import type {
   DiayanteCampaignManagerDto,
   DiayanteDonationDto,
   ListDiayanteDonationsResponse,
 } from '../features/diayante/diayanteApi';
+
+export const financeActiveMembersFixture: FinanceActiveMemberDto[] = [
+  { id: 'm-1', fullName: 'Aminata Ndiaye', memberNumber: 'DH-001' },
+  { id: 'm-2', fullName: 'Moussa Diop', memberNumber: 'DH-002' },
+];
 
 export const activeMembersFixture: MemberItem[] = [
   {

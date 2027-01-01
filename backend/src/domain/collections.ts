@@ -138,13 +138,21 @@ export function validateCreateCollectionInput(
     throw new DomainError(400, 'VALIDATION_ERROR', 'La portée doit être "all_active" ou "selected".');
   }
 
+  if (input.isMandatory !== undefined && typeof input.isMandatory !== 'boolean') {
+    throw new DomainError(
+      400,
+      'VALIDATION_ERROR',
+      'Le champ isMandatory doit être un booléen.',
+    );
+  }
+
   return {
     name,
     description,
     targetAmount,
     amountPerMember,
     dueDate: parseOptionalDueDate(input.dueDate),
-    isMandatory: input.isMandatory === undefined ? false : Boolean(input.isMandatory),
+    isMandatory: input.isMandatory ?? false,
     scope: scopeRaw,
     participantMemberIds: scopeRaw === 'selected' ? parseSelectedParticipants(input.participantMemberIds) : [],
   };
@@ -207,6 +215,7 @@ export function computeCollectionProgress(params: {
   amountPerMember: number | null;
   participants: readonly CollectionParticipantInput[];
   payments: readonly CollectionPaymentInput[];
+  collectionStatus?: CollectionStatus;
 }): CollectionProgressResult {
   const paidByMember = new Map<string, number>();
   let totalCollected = 0;
@@ -243,10 +252,15 @@ export function computeCollectionProgress(params: {
     return { memberId: p.memberId, memberStatus: p.memberStatus, expectedAmount, paidAmount, remainingAmount, status };
   });
 
+  const targetParticipantsCount =
+    params.collectionStatus === 'closed'
+      ? params.participants.length
+      : activeParticipantsCount;
+
   const effectiveTargetAmount = computeEffectiveTargetAmount({
     targetAmount: params.targetAmount,
     amountPerMember: params.amountPerMember,
-    activeParticipantsCount,
+    activeParticipantsCount: targetParticipantsCount,
   });
   const remainingAmount = Math.max(0, effectiveTargetAmount - totalCollected);
   const progressPercent =

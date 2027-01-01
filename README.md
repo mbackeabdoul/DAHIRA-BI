@@ -2,9 +2,29 @@
 
 **Dahira-Bi** est une plateforme web (PWA) multi-dahiras dédiée à la gestion des dahiras mourides.
 
-> **Statut actuel : Lot 2 (`feat/lot-2`)** — Socle Lot 1 (authentification, dahiras, membres, rôles, espace super admin) **+** Lot 2 (**Sass mensuel**, **caisse immuable**, **import CSV en 3 étapes**, **espace membre `/my-space` en 3 onglets**). Les lots suivants (collectes/Diayante/PDF/cartes, événements, apprentissage) seront livrés de manière incrémentale.
+> **Statut actuel : Lots 1, 2 et 3 livrés (`feat/lot-3`)** — Socle Lot 1 (authentification, dahiras, membres, rôles, espace super admin) **+** Lot 2 (**Sass mensuel**, **caisse immuable**, **import CSV en 3 étapes**) **+** Lot 3 (**Collectes**, **Diayante**, **rapports financiers mensuels A4/CSV**, **cartes de membre avec QR code** et **espace membre `/my-space` en 6 onglets**). Les lots suivants (événements, apprentissage) seront livrés de manière incrémentale.
 >
 > **Guide utilisateur (sans jargon technique) :** consultez [`docs/guide-utilisation.md`](docs/guide-utilisation.md) pour prendre en main Dahira-Bi par profil (*Dieuwrigne*, *Délégués*, *Membre simple*, *Super admin*).
+
+---
+
+## Périmètre du Lot 3
+
+- **Collectes — Sass événementiels ou personnalisés (`/collections`)** : création de collectes par les utilisateurs `finances:manage` avec objectif global et/ou montant cible identique par participant (entier FCFA `> 0`, `RM-07`, Q2), date limite, caractère obligatoire ou facultatif et périmètre au choix (*tous les membres actifs* ou *sélection ciblée*). Enregistrement de paiements complets ou partiels créant automatiquement une écriture d'entrée en caisse dédiée (`collection`, reçu unique par dahira `RM-08`, refus sur membre désactivé `400`, `RM-13`), suivi de progression et statuts participants (`payé`, `partiel`, `non payé`) calculés côté serveur, et **clôture définitive** (`RM-12`, Q3 : fige les participants et bloque tout paiement ultérieur en `409`).
+- **Diayante — dons volontaires (`/diayante`)** : gestion de campagnes/causes ouvertes ou clôturées et dons volontaires libres (jamais obligatoires) selon le double flux Q1 :
+  - un membre actif peut déclarer une **promesse de Diayante** depuis **Mon espace → Diayante** (statut `pending`, sans écriture en caisse), puis la trésorerie (`finances:manage`) la confirme avec un numéro de reçu unique (`RM-08`) pour l'inscrire automatiquement en caisse ;
+  - la trésorerie peut aussi **enregistrer directement** un don reçu en main propre sur place.
+  Chaque don confirmé crée atomiquement une écriture d'entrée en caisse de type dédié (`diayante`).
+- **Caisse étendue & annulation couplée unifiée (`/cash`)** : prise en charge des types `collection` et `diayante` dans le journal immuable, les filtres et les totaux (dont la synthèse agrégée `/cash/summary`). L'annulation motivée unique (`RM-10`, Q4) annule automatiquement l'opération métier associée — paiement Sass mensuel, versement de Collecte ou don Diayante — avec recalcul immédiat du solde, de l'avancement et du rapport mensuel.
+- **Rapports financiers mensuels (`/reports`)** : bilan mensuel calculé 100 % côté serveur à partir du journal de caisse immuable garantissant l'égalité `Solde d'ouverture + Variation nette = Solde de clôture` (0 FCFA d'écart), avec ventilation des entrées par nature, des dépenses par catégorie et récapitulatif des annulations/contre-écritures. Vue **imprimable A4 / PDF** propre depuis le navigateur et **export CSV serveur** (`Cache-Control: no-store`, UTF-8 BOM, séparateur `;`, protection anti-injection de formules CSV, Q5).
+- **Cartes de membre numériques avec QR code (`/my-space` & `/members`)** : carte au format carte bancaire consultable et imprimable par le membre lui-même (**Mon espace → Ma carte**) ou par un gestionnaire `members:manage` depuis la fiche membre. Le QR code est généré **localement côté client en SVG** via `qrcode` (zéro appel réseau externe), encode exclusivement des données non sensibles (`nom de dahira`, `nom complet`, `numéro DH-xxx`, `date d'adhésion` — aucun téléphone, secret ni donnée financière), et la carte est bloquée pour tout membre désactivé (`400 MEMBER_DISABLED`, Q6).
+- **Espace membre enrichi (`/my-space` en 6 onglets)** :
+  1. *Ma fiche & Sécurité* : fiche personnelle et changement volontaire de mot de passe (`US-14`) ;
+  2. *Mon Sass mensuel* : suivi personnel des échéances, paiements et exonérations (`RM-05`) ;
+  3. *Collectes* : collectes qui concernent le membre et historique de ses propres versements ;
+  4. *Diayante* : historique de ses propres dons et déclaration de nouvelles promesses ;
+  5. *Ma carte* : affichage et impression de sa carte de membre avec QR code ;
+  6. *Synthèse caisse* : transparence mensuelle agrégée (totaux uniquement, sans donnée nominative).
 
 ---
 
@@ -13,10 +33,7 @@
 - **Sass mensuel (`/sass`)** : configuration par dahira (montant mensuel unique entier strictement positif en FCFA `RM-07`, jour limite d'échéance `1..28`, seuil de mois impayés avant passage en retard ; toute modification de tarif s'applique uniquement au mois suivant sans effet rétroactif), enregistrement de paiements complets, partiels ou anticipés/excédentaires (imputation automatique sur les arriérés les plus anciens → mois courant → mois suivants + écriture d'entrée en caisse générée automatiquement avec référence de reçu unique par dahira `RM-08`), exonérations mensuelles individuelles (création et levée), suivi collectif filtrable par mois et par statut (`à jour`, `partiel`, `en retard`, `exonéré`, `en attente`) avec taux de cotisation calculés côté serveur. Le statut financier « en retard de cotisation » ne désactive jamais un compte ; un membre `disabled` ne peut recevoir aucun paiement (`400`, `RM-13`).
 - **Caisse immuable (`/cash`)** : journal financier unique (entrées Sass mensuel, entrées manuelles, dépenses catégorisées, contre-écritures) avec solde global et totaux agrégés calculés exclusivement côté serveur, filtrage par type et par dates, blocage strict de toute dépense dépassant le solde disponible (`409 INSUFFICIENT_BALANCE`, `RM-11`), interdiction absolue de modifier ou supprimer une écriture (`405 METHOD_NOT_ALLOWED`, `RM-09`), annulation unique par contre-écriture avec motif obligatoire (`RM-10`) entraînant l'annulation couplée automatique du paiement Sass lié et le recalcul immédiat des échéances.
 - **Import CSV des membres en 3 étapes (`/members`)** : téléchargement du modèle CSV (`nom_complet`, `telephone`, `date_adhesion` facultative), aperçu ligne par ligne sans écriture en base (erreurs de format, doublons internes, téléphones déjà utilisés sur toute la plateforme `RM-06`), puis confirmation sélective des lignes valides avec revalidation complète côté serveur, création transactionnelle par lot et remise unique des mots de passe temporaires (`Cache-Control: no-store`, stockés uniquement en mémoire éphémère côté client puis purgés à la fermeture/déconnexion, changement obligatoire à la première connexion `RM-03`).
-- **Espace membre enrichi (`/my-space` en 3 onglets)** :
-  1. *Ma fiche & Sécurité* : consultation de sa fiche personnelle et changement volontaire de mot de passe (`US-14`) ;
-  2. *Mon Sass mensuel* : statut personnel, échéances mois par mois et historique de ses paiements et exonérations (`RM-05`, aucun accès aux données d'autrui) ;
-  3. *Synthèse caisse* : transparence mensuelle en lecture seule limitée aux totaux agrégés (entrées du mois, dépenses du mois, solde global), sans aucune donnée nominative.
+- **Espace membre enrichi (`/my-space`, porté à 6 onglets au Lot 3)** : introduit au Lot 2 avec *Ma fiche & Sécurité*, *Mon Sass mensuel* (`RM-05`, aucun accès aux données d'autrui) et *Synthèse caisse* (transparence mensuelle en lecture seule limitée aux totaux agrégés, sans aucune donnée nominative), puis complété au Lot 3 par *Collectes*, *Diayante* et *Ma carte*.
 
 ---
 
@@ -38,63 +55,69 @@ Dahira-Bi repose sur un **monolithe modulaire en 4 couches** :
 
 | Couche | Rôle | Technologies |
 |---|---|---|
-| **Présentation** | Routes HTTP Express, validation d'entrées (Zod), middlewares auth/CSRF/erreurs ; interface SPA/PWA React | React 19, Vite 6, TypeScript, Tailwind CSS 4, React Router 7, TanStack Query, `vite-plugin-pwa`, Express 4 |
-| **Application** | Cas d'usage par module (`auth`, `members`, `roles`, `sass`, `cash`, `super-admin`), contrôle des permissions et orchestration transactionnelle | TypeScript (Node.js 22) |
-| **Domaine** | Règles métier pures (contrôle d'accès, permissions fixes, téléphone, mots de passe, rate limiting, montants FCFA, calculs Sass, invariants caisse, analyse CSV), sans dépendance Express ni Prisma | TypeScript pur |
-| **Infrastructure** | Persistance PostgreSQL/Prisma, hachage Argon2, gestion des cookies de session, journalisation Pino, script CLI d'initialisation | PostgreSQL 16, Prisma 6, Argon2, Pino, Helmet |
+| **Présentation** | Routes HTTP Express, validation d'entrées (Zod), middlewares auth/CSRF/erreurs ; interface SPA/PWA React et génération locale de QR code SVG | React 19, Vite 6, TypeScript, Tailwind CSS 4, React Router 7, TanStack Query, `vite-plugin-pwa`, `qrcode` (local côté client), Express 4 |
+| **Application** | Cas d'usage par module (`auth`, `members` dont cartes, `roles`, `sass`, `cash` dont rapports mensuels, `collections`, `diayante`, `super-admin`), contrôle des permissions et orchestration transactionnelle | TypeScript (Node.js 22) |
+| **Domaine** | Règles métier pures (contrôle d'accès, permissions fixes, téléphone, mots de passe, rate limiting, montants FCFA, calculs Sass, invariants caisse, import CSV, collectes, Diayante, rapport mensuel & neutralisation CSV, carte membre & payload QR), sans dépendance Express ni Prisma | TypeScript pur |
+| **Infrastructure** | Persistance PostgreSQL/Prisma, verrou transactionnel financier partagé (`pg_advisory_xact_lock`), hachage Argon2, gestion des cookies de session, journalisation Pino, script CLI d'initialisation | PostgreSQL 16, Prisma 6, Argon2, Pino, Helmet |
+
+> **Règle qualité permanente (`AGENTS.md`)** : aucun nouveau fichier de code ou de test (`*.ts`, `*.tsx`, `*.mjs`) ne dépasse **300 lignes** — les modules, dépôts (lecture/écriture), composants/modales et suites de tests sont découpés par responsabilité.
 
 ### Arborescence du dépôt
 
 ```text
 .
-├── AGENTS.md                   # Règles permanentes, gouvernance et stratégie de tests
-├── CHANGELOG.md                # Journal des modifications (Keep a Changelog)
-├── README.md                   # Documentation du projet (ce fichier)
-├── .env.example                # Exemple de variables d'environnement Docker (racine)
-├── docker-compose.yml          # Stack locale PostgreSQL 16 + backend + frontend Nginx
-├── .github/                    # Workflows d'intégration continue (CI)
+├── AGENTS.md                     # Règles permanentes (dont limite <= 300 lignes/fichier) et stratégie de tests
+├── CHANGELOG.md                  # Journal des modifications (Keep a Changelog)
+├── README.md                     # Documentation du projet (ce fichier)
+├── .env.example                  # Exemple de variables d'environnement Docker (racine)
+├── docker-compose.yml            # Stack locale PostgreSQL 16 + backend + frontend Nginx
+├── .github/                      # Workflows d'intégration continue (CI)
 ├── docs/
-│   ├── guide-utilisation.md    # Guide d'utilisation sans jargon par profil utilisateur
-│   └── rollback.md             # Procédure de retour à la version précédente
-├── context-pack/               # Référentiel produit/specs/architecture/design (données)
+│   ├── guide-utilisation.md      # Guide d'utilisation sans jargon par profil utilisateur
+│   └── rollback.md               # Procédure de retour à la version précédente
+├── context-pack/                 # Référentiel produit/specs/architecture/design (données)
 │   ├── 01-cahier-des-charges.md
-│   ├── 02-backlog-po.md        # Backlog Lot 1 (jalon G1)
-│   ├── 03-scenarios.md         # Scénarios Gherkin Lot 1 (jalon G2)
-│   ├── 04-architecture.md      # Architecture et contrat d'API Lot 1 (jalon G2)
-│   ├── 05-lot2-backlog-po.md   # Backlog Lot 2 (jalon G1-Lot2)
-│   ├── 06-lot2-scenarios.md    # Scénarios Gherkin Lot 2 (jalon G2-Lot2)
-│   ├── 07-lot2-architecture.md # Architecture et contrat d'API Lot 2 (jalon G2-Lot2)
-│   ├── DESIGN.md               # Charte et écrans Dahira-Bi (Lots 1 et 2)
-│   └── design/                 # Maquettes et logo
+│   ├── 02-backlog-po.md          # Backlog Lot 1 (jalon G1)
+│   ├── 03-scenarios.md           # Scénarios Gherkin Lot 1 (jalon G2)
+│   ├── 04-architecture.md        # Architecture et contrat d'API Lot 1 (jalon G2)
+│   ├── 05-lot2-backlog-po.md     # Backlog Lot 2 (jalon G1-Lot2)
+│   ├── 06-lot2-scenarios.md      # Scénarios Gherkin Lot 2 (jalon G2-Lot2)
+│   ├── 07-lot2-architecture.md   # Architecture et contrat d'API Lot 2 (jalon G2-Lot2)
+│   ├── 08-lot3-backlog-po.md     # Backlog Lot 3 (jalon G1-Lot3, arbitrages Q1..Q6)
+│   ├── 09-lot3-scenarios.md      # Scénarios Gherkin Lot 3 (jalon G2-Lot3)
+│   ├── 10-lot3-architecture.md   # Architecture et contrat d'API Lot 3 (jalon G2-Lot3)
+│   ├── DESIGN.md                 # Charte et écrans Dahira-Bi (Lots 1, 2 et 3)
+│   └── design/                   # Maquettes et logo
 ├── backend/
-│   ├── .env.example            # Exemple de variables d'environnement backend
-│   ├── Dockerfile              # Image backend Node/TypeScript + Prisma embarqué
-│   ├── prisma/schema.prisma    # Modèle de données PostgreSQL (Lots 1 et 2)
+│   ├── .env.example              # Exemple de variables d'environnement backend
+│   ├── Dockerfile                # Image backend Node/TypeScript + Prisma embarqué
+│   ├── prisma/schema.prisma      # Modèle de données PostgreSQL (Lots 1, 2 et 3)
 │   ├── src/
-│   │   ├── domain/             # Règles métier pures (auth, money, sass, cash, csv-import)
-│   │   ├── infrastructure/     # Prisma, config, sécurité Argon2, cookies, logger
-│   │   ├── presentation/       # Middlewares transverses (auth, CSRF, erreurs)
-│   │   ├── modules/            # Modules métier : auth, members, roles, sass, cash, super-admin
-│   │   └── scripts/            # init-super-admin.ts (initialisation unique)
+│   │   ├── domain/               # Règles métier pures (auth, money, sass, cash, csv-import, collections, diayante, financial-report, member-card)
+│   │   ├── infrastructure/       # Prisma, verrou financier partagé, config, Argon2, cookies, logger
+│   │   ├── presentation/         # Middlewares transverses (auth, CSRF, erreurs)
+│   │   ├── modules/              # Modules métier : auth, members (+ cartes), roles, sass, cash (+ rapports), collections, diayante, super-admin
+│   │   └── scripts/              # init-super-admin.ts (initialisation unique)
 │   └── tests/
-│       ├── unit/               # Tests unitaires (67 tests)
-│       └── integration/        # Tests d'intégration API + PostgreSQL (14 tests)
+│       ├── unit/                 # Suite unitaire découpée par domaine, middlewares, infra et services
+│       └── integration/          # Suite d'intégration API + PostgreSQL découpée par module, concurrence et isolation/RBAC
 ├── frontend/
-│   ├── .env.example            # Exemple de variables d'environnement frontend
-│   ├── Dockerfile              # Build Vite + serveur Nginx
-│   ├── nginx.conf              # Configuration Nginx SPA + proxy /api
+│   ├── .env.example              # Exemple de variables d'environnement frontend
+│   ├── Dockerfile                # Build Vite + serveur Nginx
+│   ├── nginx.conf                # Configuration Nginx SPA + proxy /api
 │   ├── public/logo-dahira-bi.png
 │   └── src/
-│       ├── api/                # Clients HTTP et types
-│       ├── components/         # AppShell, ConfirmDialog, OfflineShell, modale MDP
-│       ├── context/            # AuthContext
-│       ├── features/           # auth, members (+ import CSV), roles, sass, cash, super-admin
-│       ├── lib/                # queryClient, formatage FCFA/dates, vidage de cache
-│       └── __tests__/          # Tests UI Testing Library / Vitest (21 tests)
+│       ├── api/                  # Clients HTTP et types
+│       ├── components/           # AppShell, ConfirmDialog, OfflineShell, modale MDP
+│       ├── context/              # AuthContext
+│       ├── features/             # auth, members (+ import CSV & cartes QR), member-space, roles, sass, cash, collections, diayante, reports, super-admin
+│       ├── lib/                  # queryClient, formatage FCFA/dates, vidage de cache
+│       ├── __tests__/            # Tests UI Lots 1 & 2 (Vitest + Testing Library)
+│       └── test/                 # Tests UI Lot 3 découpés par fonctionnalité (collectes, Diayante, rapports, carte & /my-space)
 └── e2e/
-    ├── helpers/                # Serveur E2E isolé, helpers DB et UI
-    ├── playwright.config.ts    # Configuration Playwright (port 4199 -> API 3199)
-    └── tests/                  # Suites E2E Playwright Chrome réel (14 scénarios)
+    ├── helpers/                  # Serveur E2E isolé, helpers DB et UI
+    ├── playwright.config.ts      # Configuration Playwright (port 4199 -> API 3199)
+    └── tests/                    # Suites E2E Playwright Chrome réel (scénarios découpés par parcours)
 ```
 
 ---
@@ -210,11 +233,14 @@ docker compose exec \
 |---|---|---|
 | `http://localhost:5173/register` | Inscription d'une dahira et de son Dieuwrigne | Public |
 | `http://localhost:5173/login` | Connexion Dieuwrigne ou membre | Public |
-| `http://localhost:5173/members` | Gestion des membres (liste, ajout, **import CSV en 3 étapes**, édition, statut, réinitialisation MDP) | Dieuwrigne ou rôle avec `members:manage` |
+| `http://localhost:5173/members` | Gestion des membres (liste, ajout, **import CSV en 3 étapes**, édition, statut, **carte de membre QR**, réinitialisation MDP) | Dieuwrigne ou rôle avec `members:manage` |
 | `http://localhost:5173/sass` | Gestion du Sass mensuel (configuration, suivi collectif, paiements complets/partiels/anticipés, exonérations) | Dieuwrigne ou rôle avec `finances:manage` |
-| `http://localhost:5173/cash` | Caisse immuable (solde, journal filtré, entrées manuelles, dépenses catégorisées, annulation par contre-écriture) | Dieuwrigne ou rôle avec `finances:manage` |
+| `http://localhost:5173/collections` | Gestion des collectes / Sass événementiels ou personnalisés (création, suivi d'avancement, paiements, clôture définitive `RM-12`) | Dieuwrigne ou rôle avec `finances:manage` |
+| `http://localhost:5173/diayante` | Gestion des Diayante (campagnes/causes, confirmation des promesses membre, saisie directe des dons volontaires) | Dieuwrigne ou rôle avec `finances:manage` |
+| `http://localhost:5173/cash` | Caisse immuable (solde, journal filtré par nature dont *Collecte* et *Diayante*, entrées manuelles, dépenses catégorisées, annulation couplée unifiée) | Dieuwrigne ou rôle avec `finances:manage` |
+| `http://localhost:5173/reports` | Rapports financiers mensuels (bilan calculé côté serveur, vue imprimable A4/PDF et export CSV sécurisé) | Dieuwrigne ou rôle avec `finances:manage` |
 | `http://localhost:5173/roles` | Création de rôles personnalisés et délégation directe aux membres | Dieuwrigne uniquement |
-| `http://localhost:5173/my-space` | Espace personnel en **3 onglets** (*Ma fiche & Sécurité*, *Mon Sass mensuel*, *Synthèse caisse*) | Tout compte de dahira authentifié |
+| `http://localhost:5173/my-space` | Espace personnel en **6 onglets** (*Ma fiche & Sécurité*, *Mon Sass mensuel*, *Collectes*, *Diayante*, *Ma carte* avec QR code, *Synthèse caisse*) | Tout compte de dahira authentifié |
 | `http://localhost:5173/super-admin/login` | Connexion de l'espace super admin séparé *(URL volontairement non liée depuis les écrans publics)* | Super admin uniquement (`/super-admin` et `/super-admin/profile` après connexion) |
 | `http://127.0.0.1:3001/api/v1/health` | Vérification de santé de l'API | Interne / supervision |
 
@@ -222,15 +248,15 @@ docker compose exec \
 
 ## Stratégie et commandes de tests
 
-Conformément à [`AGENTS.md`](AGENTS.md), le développement suit une démarche **TDD** (cas valides et invalides pour chaque règle métier) et l'ensemble des suites est relancé à chaque lot (**116 tests** au total sur les Lots 1 + 2).
+Conformément à [`AGENTS.md`](AGENTS.md), le développement suit une démarche **TDD** (cas valides et invalides pour chaque règle métier), respecte la règle permanente **`≤ 300 lignes/fichier`** sur l'ensemble des fichiers de code et de tests, et relance les **4 suites de tests** (unitaires backend, intégration PostgreSQL, UI frontend et bout en bout Playwright) à chaque lot.
 
-| Niveau | Périmètre | Commande |
+| Suite | Périmètre et découpage | Commande |
 |---|---|---|
-| **Unitaires backend** (67 tests) | Domaine (contrôle d'accès, permissions, téléphone, mots de passe, rate limiting, FCFA `RM-07`, calculs Sass, invariants caisse, parser/validation CSV), middlewares, infrastructure et services | `cd backend && npm run test:unit` |
-| **Intégration backend** (14 tests) | Contrats API Lots 1 & 2, isolation inter-dahiras (`RM-15`), suspension (`RM-16`), rate limits (`RM-02`/`RM-19`), super admin (`RM-17`/`RM-18`), concurrence dépenses/annulations (`RM-10`/`RM-11`), non-rétroactivité Sass et import CSV sur PostgreSQL `dahira_bi_test` | `cd backend && npm run test:integration` |
-| **Suite backend complète** (81 tests) | Unitaires + intégration | `cd backend && npm test` |
-| **UI frontend** (21 tests) | Écrans auth, membres, import CSV 3 étapes, rôles, Sass mensuel, caisse immuable, espace personnel 3 onglets, super admin, suspension, hors ligne | `cd frontend && npm test` |
-| **Bout en bout Playwright** (14 scénarios) | Parcours complets navigateur Chrome réel + API + PostgreSQL de test (Lots 1 et 2) | Voir procédure ci-dessous |
+| **1. Unitaires backend** | Domaine pur découpé par module (`auth`, `money` `RM-07`, `sass`, `cash`, `csv-import`, `collections`, `diayante`, `financial-report` + neutralisation CSV, `member-card` QR non sensible), middlewares, infrastructure et services (`backend/tests/unit/`) | `cd backend && npm run test:unit` |
+| **2. Intégration PostgreSQL** | Contrats API Lots 1, 2 & 3 sur la base dédiée `dahira_bi_test`, découpés par module (`lot1`, `lot2`, `collections`, `collections-concurrency`, `diayante`, `cash-reports`, `member-cards`, `lot3-isolation-rbac`) : isolation inter-dahiras (`RM-15`), suspension (`RM-16`), rate limits (`RM-02`/`RM-19`), super admin (`RM-17`/`RM-18`), concurrence réelle (`RM-10`/`RM-11`/`RM-12`) et export CSV | `cd backend && npm run test:integration` |
+| **Suite backend complète** | Exécute les suites unitaires + intégration PostgreSQL | `cd backend && npm test` |
+| **3. UI frontend** | Tests Vitest / Testing Library découpés par lot et fonctionnalité (`frontend/src/__tests__/` pour Lots 1–2 ; `frontend/src/test/` pour Collectes, Diayante, Rapports mensuels, Cartes QR & `/my-space`) | `cd frontend && npm test` |
+| **4. Bout en bout Playwright** | Parcours complets sur navigateur Chrome réel + API + PostgreSQL de test (`e2e/tests/`, découpés par parcours métier) | Voir procédure ci-dessous |
 | **Vérification de types** | TypeScript strict | `cd backend && npm run typecheck` et `cd frontend && npm run typecheck` |
 
 ### Exécuter les tests E2E Playwright (`e2e/`)
@@ -244,7 +270,7 @@ cd frontend && npm run build
 # 2. Installer les dépendances E2E (une première fois)
 cd ../e2e && npm install
 
-# 3. Lancer les 14 scénarios Playwright sur Chrome réel (headless)
+# 3. Lancer la suite E2E Playwright sur Chrome réel (headless)
 npm test
 
 # Option : exécution avec navigateur visible
@@ -257,16 +283,17 @@ npm run test:headed
 
 ## Sécurité et exploitation
 
-Principes appliqués sur les Lots 1 et 2 :
+Principes appliqués sur les Lots 1, 2 et 3 :
 
 - **Zéro secret dans le code ou Git** : toute configuration sensible passe exclusivement par `process.env`.
 - **Gestion stricte des mots de passe** : hachage Argon2 ; aucun `password_hash` n'est jamais exposé dans une réponse API. Les mots de passe temporaires (création individuelle, réinitialisation ou import CSV) sont générés côté serveur via `crypto.randomInt`, renvoyés une seule fois avec l'en-tête `Cache-Control: no-store`, jamais journalisés, jamais mis en cache côté client et impossibles à relire ensuite. La réutilisation du mot de passe actuel lors d'un changement est refusée (`400`).
-- **Immuabilité et intégrité financière côté serveur** : tous les montants FCFA (entiers `> 0`), statuts Sass, soldes et totaux agrégés sont calculés côté serveur. Toute modification ou suppression d'écriture de caisse répond `405 METHOD_NOT_ALLOWED` ; toute correction passe par une contre-écriture unique avec motif obligatoire. Un verrou transactionnel PostgreSQL (`pg_advisory_xact_lock`) empêche tout solde négatif et toute double annulation sous requêtes concurrentes, et toutes les routes `/api/v1/sass/*` et `/api/v1/cash/*` portent `Cache-Control: no-store`.
+- **Immuabilité et intégrité financière côté serveur** : tous les montants FCFA (entiers `> 0`, `RM-07`), statuts Sass, avancements de collectes, totaux Diayante, soldes et rapports mensuels (`Solde d'ouverture + Variation nette = Solde de clôture`) sont calculés côté serveur. Toute modification ou suppression d'écriture de caisse répond `405 METHOD_NOT_ALLOWED` (`RM-09`) ; toute correction passe par une contre-écriture unique avec motif obligatoire (`RM-10`) annulant automatiquement l'opération métier associée (Sass mensuel, Collecte ou Diayante). La clôture d'une collecte est définitive (`RM-12`, `409`). Un verrou transactionnel PostgreSQL partagé par dahira (`pg_advisory_xact_lock('finance', dahiraId)`) empêche tout solde négatif (`RM-11`), toute double annulation, toute double confirmation Diayante et toute course paiement/clôture.
+- **Confidentialité des réponses, exports CSV et QR codes** : toutes les routes financières (`/api/v1/sass/*`, `/api/v1/collections/*`, `/api/v1/diayante/*`, `/api/v1/cash/*` dont les rapports et l'export CSV) et les routes de cartes de membre (`/api/v1/members/me/card`, `/api/v1/members/:memberId/card`) portent `Cache-Control: no-store`. L'export CSV neutralise systématiquement les formules dangereuses (`=`, `+`, `-`, `@`, `\t`, `\r`). Les QR codes de cartes sont générés localement côté client en SVG pur (`qrcode`, zéro appel réseau externe), ne contiennent jamais de téléphone, secret ni donnée financière, et aucune carte n'est émise pour un membre `disabled` (Q6).
 - **Protection CSRF et cookies** : sessions opaques en cookie `HttpOnly` ; vérification des en-têtes `Sec-Fetch-Site: cross-site` et `Origin` / `Referer` sur les requêtes mutantes, et garde empêchant `COOKIE_SAME_SITE=none` sans `COOKIE_SECURE=true`.
-- **Permissions, ordre de contrôle et isolation côté serveur** : chaque requête vérifie dans l'ordre strict `429` → `401` → `403` (`DAHIRA_SUSPENDED`, `PASSWORD_CHANGE_REQUIRED`, `FORBIDDEN`), filtre systématiquement par `dahira_id` issu de la session (`404` inter-dahiras), isole strictement le super admin de toute donnée membre ou financière (`403`), et protège le compte Dieuwrigne contre toute désactivation (`409`) ou édition non autorisée (`403`).
+- **Permissions, ordre de contrôle et isolation côté serveur** : chaque requête vérifie dans l'ordre strict `429` → `401` → `403` (`DAHIRA_SUSPENDED`, `PASSWORD_CHANGE_REQUIRED`, `FORBIDDEN`), filtre systématiquement par `dahira_id` issu de la session (`404` inter-dahiras, `RM-15`), isole strictement le super admin de toute donnée membre, financière ou carte (`403`, `RM-18`), et protège le compte Dieuwrigne contre toute désactivation (`409`) ou édition non autorisée (`403`).
 - **Protection anti-abus partagée en base** : verrou transactionnel PostgreSQL anti-TOCTOU pour `RM-19` (5 inscriptions / IP / 60 min) et suivi persistant `RM-02` (5 échecs / numéro / 15 min -> blocage 15 min avec `Retry-After`).
-- **Aucune suppression de membre et zéro donnée sensible hors ligne** : en v1, un membre est uniquement désactivé ou réactivé afin de préserver l'intégrité historique ; le service worker ne met en cache que la coquille applicative statique et purge le cache à la déconnexion.
-- **Gouvernance Git** : tout développement se fait sur des branches `feat/*` ; la fusion sur `main` et le déploiement en production requièrent une validation humaine explicite.
+- **Aucune suppression de membre et zéro donnée sensible hors ligne** : en v1, un membre est uniquement désactivé ou réactivé afin de préserver l'intégrité historique ; le service worker ne met en cache que la coquille applicative statique (jamais de données membres, financières, rapports ou cartes) et purge le cache à la déconnexion.
+- **Qualité et gouvernance Git** : respect de la règle `≤ 300 lignes/fichier` sur les nouveaux fichiers de code et de tests ; tout développement se fait sur des branches `feat/*`, et la fusion sur `main` ainsi que le déploiement en production requièrent une validation humaine explicite.
 
 ### Documentation associée
 

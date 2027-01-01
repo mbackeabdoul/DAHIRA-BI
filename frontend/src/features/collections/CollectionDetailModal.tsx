@@ -25,19 +25,18 @@ export function CollectionDetailModal({ collectionId, onClose }: CollectionDetai
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const detailQuery = useQuery({
-    queryKey: [...COLLECTIONS_QUERY_KEY, 'detail', collectionId, participantStatus],
-    queryFn: ({ signal }) =>
-      collectionsApi.getDetail(
-        collectionId,
-        participantStatus ? { participantStatus } : undefined,
-        signal,
-      ),
+    queryKey: [...COLLECTIONS_QUERY_KEY, 'detail', collectionId],
+    queryFn: ({ signal }) => collectionsApi.getDetail(collectionId, undefined, signal),
   });
 
   const detail = detailQuery.data;
   const col = detail?.collection;
   const isOpen = col?.status === 'open';
-  const eligibleActiveMembers = (detail?.participants ?? [])
+  const allParticipants = detail?.participants ?? [];
+  const visibleParticipants = participantStatus
+    ? allParticipants.filter((p) => p.status === participantStatus)
+    : allParticipants;
+  const eligibleActiveMembers = allParticipants
     .filter((p) => p.memberStatus === 'active')
     .map((p) => ({
       memberId: p.memberId,
@@ -167,7 +166,7 @@ export function CollectionDetailModal({ collectionId, onClose }: CollectionDetai
               )}
 
               <CollectionParticipantsSection
-                participants={detail.participants}
+                participants={visibleParticipants}
                 payments={detail.payments}
                 statusFilter={participantStatus}
                 onStatusFilterChange={setParticipantStatus}

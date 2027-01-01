@@ -5,13 +5,14 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '../api/httpClient';
 import { membersApi } from '../api/members.api';
+import { financeMembersApi } from '../features/cash/financeMembersApi';
 import { DeclareDiayanteModal } from '../features/diayante/DeclareDiayanteModal';
 import { diayanteApi } from '../features/diayante/diayanteApi';
 import { DiayantePage } from '../features/diayante/DiayantePage';
 import {
-  activeMembersFixture,
   confirmedDonationFixture,
   donationsResponseFixture,
+  financeActiveMembersFixture,
   makeCashEntryFixture,
   openCampaignFixture,
   pendingDonationFixture,
@@ -115,10 +116,14 @@ describe('Frontend TDD — Lot 3 C1 : Diayante & DeclareDiayanteModal', () => {
     });
   });
 
-  it('L3-07 & RM-08: records a direct confirmed donation and displays duplicate receipt error', async () => {
+  it('L3-07 & RM-08: records direct donation via fetchActiveFinanceMembers (never membersApi.list) and shows load/duplicate errors', async () => {
     vi.spyOn(diayanteApi, 'listCampaigns').mockResolvedValue([openCampaignFixture]);
     vi.spyOn(diayanteApi, 'listDonations').mockResolvedValue(donationsResponseFixture);
-    vi.spyOn(membersApi, 'list').mockResolvedValue(activeMembersFixture);
+    const membersListSpy = vi.spyOn(membersApi, 'list');
+    const financeMembersSpy = vi
+      .spyOn(financeMembersApi, 'fetchActiveFinanceMembers')
+      .mockRejectedValueOnce(new ApiError(500, 'INTERNAL_ERROR', 'Impossible de charger les membres actifs.'))
+      .mockResolvedValueOnce(financeActiveMembersFixture);
     const directSpy = vi
       .spyOn(diayanteApi, 'createDirectDonation')
       .mockRejectedValueOnce(
@@ -138,8 +143,18 @@ describe('Frontend TDD — Lot 3 C1 : Diayante & DeclareDiayanteModal', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Enregistrer un don/i })).toBeInTheDocument());
 
     await userEvent.click(screen.getByRole('button', { name: /Enregistrer un don/i }));
-    const dialog = screen.getByRole('dialog');
-    await waitFor(() => expect(within(dialog).getByLabelText(/Membre actif/i)).toBeInTheDocument());
+    let dialog = screen.getByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByText(/Impossible de charger les membres actifs/i)).toBeInTheDocument();
+    });
+    expect(membersListSpy).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Annuler$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Enregistrer un don/i }));
+    dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByText(/Moussa Diop/i)).toBeInTheDocument());
+    expect(financeMembersSpy).toHaveBeenCalled();
+    expect(membersListSpy).not.toHaveBeenCalled();
 
     await userEvent.selectOptions(within(dialog).getByLabelText(/Membre actif/i), 'm-2');
     await userEvent.type(within(dialog).getByLabelText(/Cause libre/i), 'Entraide');

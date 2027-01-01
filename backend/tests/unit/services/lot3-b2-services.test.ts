@@ -56,7 +56,10 @@ describe('Lot 3 B2 services & routers (Cash Reports + Member Cards)', () => {
         },
       ],
     });
-    const repo: CashReportRepository = { getMonthlyReportData };
+    const listActiveMembersForFinance = vi.fn().mockResolvedValue([
+      { id: MEMBER_UUID_1, fullName: 'Awa Ndiaye', memberNumber: 'DH-001' },
+    ]);
+    const repo: CashReportRepository = { getMonthlyReportData, listActiveMembersForFinance };
     const service = new CashReportService(repo);
 
     // Without finances:manage -> 403 before DB
@@ -64,7 +67,14 @@ describe('Lot 3 B2 services & routers (Cash Reports + Member Cards)', () => {
       statusCode: 403,
       code: 'FORBIDDEN',
     });
+    await expect(
+      service.listActiveMembers(makeActor({ permissions: ['members:manage'] })),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
     expect(getMonthlyReportData).not.toHaveBeenCalled();
+    expect(listActiveMembersForFinance).not.toHaveBeenCalled();
 
     const manager = makeActor({ permissions: ['finances:manage'] });
 
@@ -89,6 +99,12 @@ describe('Lot 3 B2 services & routers (Cash Reports + Member Cards)', () => {
     expect(exported.filename).toBe('rapport-financier-2026-06.csv');
     expect(exported.csv.startsWith('\uFEFF')).toBe(true);
     expect(exported.csv).toContain('"\'=CMD()"');
+
+    const activeMembers = await service.listActiveMembers(manager);
+    expect(activeMembers).toEqual({
+      members: [{ id: MEMBER_UUID_1, fullName: 'Awa Ndiaye', memberNumber: 'DH-001' }],
+    });
+    expect(listActiveMembersForFinance).toHaveBeenCalledWith('d1');
   });
 
   it('MemberCardService checks permission BEFORE DB, validates UUID, rejects disabled, and builds safe QR', async () => {
@@ -161,6 +177,9 @@ describe('Lot 3 B2 services & routers (Cash Reports + Member Cards)', () => {
         openingBalance: 1000,
         monthEntries: [],
       }),
+      listActiveMembersForFinance: vi.fn().mockResolvedValue([
+        { id: MEMBER_UUID_1, fullName: 'Modou Diop', memberNumber: 'DH-007' },
+      ]),
     };
     const membersRepo = {
       findByAccountAndDahira: vi.fn().mockResolvedValue({
@@ -200,6 +219,13 @@ describe('Lot 3 B2 services & routers (Cash Reports + Member Cards)', () => {
     expect(rCsv.headers['content-disposition']).toBe(
       'attachment; filename="rapport-financier-2026-06.csv"',
     );
+
+    const rActive = await request(app).get('/api/v1/cash/active-members');
+    expect(rActive.status).toBe(200);
+    expect(rActive.headers['cache-control']).toBe('no-store');
+    expect(rActive.body).toEqual({
+      members: [{ id: MEMBER_UUID_1, fullName: 'Modou Diop', memberNumber: 'DH-007' }],
+    });
 
     const meCard = await request(app).get('/api/v1/members/me/card');
     expect(meCard.status).toBe(200);

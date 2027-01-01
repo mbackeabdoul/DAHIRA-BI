@@ -108,6 +108,16 @@ export function createCashRouter(
   });
 
   if (cashReportService) {
+    router.get('/active-members', async (req, res, next) => {
+      try {
+        res.setHeader('Cache-Control', 'no-store');
+        const result = await cashReportService.listActiveMembers(req.auth!);
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
     router.get('/reports/monthly', async (req, res, next) => {
       try {
         res.setHeader('Cache-Control', 'no-store');
