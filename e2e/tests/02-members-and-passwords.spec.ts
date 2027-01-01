@@ -32,6 +32,8 @@ test.describe('E2E 02 — Création membre, mot de passe temporaire unique, chan
     expect(regRes.status()).toBe(201);
     const regBody = await regRes.json();
     const dieuwrigneMemberId = regBody.member.id as string;
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.locator('aside').getByRole('link', { name: 'Membres' }).click();
     await expect(page).toHaveURL(/\/members$/);
 
     // 2. Création d'un membre via UI -> 201 + Cache-Control: no-store + affichage unique du mot de passe temporaire

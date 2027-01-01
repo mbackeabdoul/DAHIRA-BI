@@ -33,9 +33,11 @@ test.describe('E2E 01 — Inscription dahira, unicité téléphone, limitation I
     expect(rawBody).not.toContain('passwordHash');
     expect(rawBody).not.toContain('password_hash');
 
-    // Redirection automatique vers /members (session Dieuwrigne ouverte)
-    await expect(page).toHaveURL(/\/members$/);
+    // Redirection automatique vers /dashboard (Q6 — session Dieuwrigne ouverte), puis navigation vers /members
+    await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.locator('aside').getByText('Dahira Touba Darou Salam — Dakar')).toBeVisible();
+    await page.locator('aside').getByRole('link', { name: 'Membres' }).click();
+    await expect(page).toHaveURL(/\/members$/);
     await expect(page.getByRole('heading', { name: 'Modou Diop' })).toBeVisible();
     await expect(page.getByText('Numéro de membre : DH-001')).toBeVisible();
     await expect(
@@ -174,7 +176,7 @@ test.describe('E2E 01 — Inscription dahira, unicité téléphone, limitation I
         password: 'ValidPassword2026!',
       });
       expect(okRes.status()).toBe(200);
-      await expect(loginPage).toHaveURL(/\/members$/);
+      await expect(loginPage).toHaveURL(/\/dashboard$/);
     } finally {
       await loginCtx.close();
     }

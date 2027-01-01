@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, FolderKanban, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, Eye, FolderKanban, Plus } from 'lucide-react';
 import { formatDateFr, formatFcfa } from '../../lib/format';
 import { CollectionDetailModal } from './CollectionDetailModal';
 import {
   COLLECTIONS_QUERY_KEY,
   collectionsApi,
   getCollectionApiErrorMessage,
+  type CollectionLinkedEventDto,
   type CollectionStatus,
   type CollectionSummaryDto,
 } from './collectionsApi';
@@ -27,6 +29,26 @@ function StatusBadge({ status }: { status: CollectionStatus }) {
     <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300">
       Clôturée
     </span>
+  );
+}
+
+function LinkedEventMeta({ event }: { event?: CollectionLinkedEventDto | null }) {
+  if (!event) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+      <Link
+        to="/events"
+        className="inline-flex items-center gap-1 text-xs font-medium text-[#14532D] hover:underline"
+      >
+        <CalendarDays className="w-3.5 h-3.5 text-[#C9A227] shrink-0" />
+        <span>{event.title}</span>
+      </Link>
+      {event.status === 'cancelled' && (
+        <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+          Événement annulé
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -177,6 +199,7 @@ export function CollectionsPage() {
                           {col.scope === 'all_active' ? 'Tous les actifs' : 'Sélection'}
                           {col.isMandatory ? ' · Obligatoire' : ' · Facultative'}
                         </p>
+                        <LinkedEventMeta event={col.event} />
                       </td>
                       <td className="py-3.5 px-4">
                         <StatusBadge status={col.status} />
@@ -211,6 +234,7 @@ export function CollectionsPage() {
                         {col.scope === 'all_active' ? 'Tous les actifs' : 'Sélection'}
                         {col.dueDate ? ` · Échéance ${formatDateFr(col.dueDate)}` : ''}
                       </p>
+                      <LinkedEventMeta event={col.event} />
                     </div>
                     <StatusBadge status={col.status} />
                   </div>

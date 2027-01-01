@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { FolderKanban } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, FolderKanban } from 'lucide-react';
 import { formatDateFr, formatFcfa } from '../../../lib/format';
 import {
   COLLECTIONS_QUERY_KEY,
@@ -92,6 +93,22 @@ export function MyCollectionsTab() {
                 <p className="text-xs text-[#707A6A] mt-0.5">
                   Échéance : {formatDateFr(col.dueDate)}
                 </p>
+              )}
+              {col.event && (
+                <div className="flex flex-wrap items-center gap-2 mt-1">
+                  <Link
+                    to="/events"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#14532D] hover:underline"
+                  >
+                    <CalendarDays className="w-3.5 h-3.5 text-[#C9A227] shrink-0" />
+                    <span>Événement : {col.event.title}</span>
+                  </Link>
+                  {col.event.status === 'cancelled' && (
+                    <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+                      Événement annulé
+                    </span>
+                  )}
+                </div>
               )}
             </div>
             <MyCollectionStatusBadge status={col.myStatus} />

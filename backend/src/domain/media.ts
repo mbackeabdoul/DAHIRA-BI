@@ -13,7 +13,9 @@ const RIFF_TAG = [0x52, 0x49, 0x46, 0x46] as const;
 const WEBP_TAG = [0x57, 0x45, 0x42, 0x50] as const;
 
 const FORBIDDEN_MARKUP_PATTERN =
-  /<(?:svg[\s>/]|script[\s>/]|html[\s>/]|!doctype\b|\?xml\b)/i;
+  /<(?:svg[\s>/]|script[\s>/]|html[\s>/]|!doctype\b)/i;
+
+const LEADING_XML_PATTERN = /^\s*<\?xml\b/i;
 
 export interface ValidatedImage {
   bytes: Uint8Array;
@@ -53,14 +55,22 @@ function matchesBytesAt(
   return true;
 }
 
-function containsForbiddenMarkup(bytes: Uint8Array): boolean {
-  const sampleLen = Math.min(bytes.length, 65536);
-  let text = '';
-  for (let i = 0; i < sampleLen; i += 1) {
+function bytesToPrintableAscii(bytes: Uint8Array): string {
+  const normalized = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i += 1) {
     const byte = bytes[i] ?? 0;
-    text += byte >= 0x20 && byte <= 0x7e ? String.fromCharCode(byte) : ' ';
+    normalized[i] = byte >= 0x20 && byte <= 0x7e ? byte : 0x20;
   }
-  return FORBIDDEN_MARKUP_PATTERN.test(text);
+  return new TextDecoder('latin1').decode(normalized);
+}
+
+function containsForbiddenMarkup(bytes: Uint8Array): boolean {
+  const head = bytesToPrintableAscii(bytes.subarray(0, Math.min(bytes.length, 256)));
+  if (LEADING_XML_PATTERN.test(head)) {
+    return true;
+  }
+  const fullText = bytesToPrintableAscii(bytes);
+  return FORBIDDEN_MARKUP_PATTERN.test(fullText);
 }
 
 function isPngSignature(bytes: Uint8Array): boolean {

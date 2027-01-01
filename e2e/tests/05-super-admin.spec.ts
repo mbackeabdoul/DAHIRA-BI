@@ -75,6 +75,8 @@ test.describe('E2E 05 — Espace super admin, init CLI, changement obligatoire, 
     expect(regRes.status()).toBe(201);
     const regBody = await regRes.json();
     const dahiraId = regBody.dahira.id as string;
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.locator('aside').getByRole('link', { name: 'Membres' }).click();
     await expect(page).toHaveURL(/\/members$/);
 
     const activeMember = await createMemberViaUI(page, {
@@ -285,7 +287,7 @@ test.describe('E2E 05 — Espace super admin, init CLI, changement obligatoire, 
         password: 'ChefPassword2026!',
       });
       expect(reLoginChef.status()).toBe(200);
-      await expect(page).toHaveURL(/\/members$/);
+      await expect(page).toHaveURL(/\/dashboard$/);
 
       // 8. Déconnexion du super admin -> 204, puis GET /super-admin/auth/me -> 401
       const adminLogoutPromise = adminPage.waitForResponse(

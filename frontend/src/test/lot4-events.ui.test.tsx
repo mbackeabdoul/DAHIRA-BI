@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ApiError } from '../api/httpClient';
 import { membersApi } from '../api/members.api';
 import { CollectionDetailModal } from '../features/collections/CollectionDetailModal';
 import { collectionsApi } from '../features/collections/collectionsApi';
@@ -177,10 +176,14 @@ describe('Frontend TDD — Lot 4 C1 : Événements, Présences, RSVP & Lien Coll
     });
   });
 
-  it('L4-01, L4-03, L4-05: handles attendance, 403 member picker fallback, and motivated cancellation', async () => {
+  it('L4-01, L4-03, L4-05: handles attendance, eventsApi.fetchActiveMembers picker (never membersApi.list), and motivated cancellation', async () => {
     vi.spyOn(eventsApi, 'list').mockResolvedValue([scheduledEvent]);
     vi.spyOn(eventsApi, 'getDetail').mockResolvedValue(managerDetail);
-    vi.spyOn(membersApi, 'list').mockRejectedValue(new ApiError(403, 'FORBIDDEN', 'Permission requise.'));
+    const membersListSpy = vi.spyOn(membersApi, 'list');
+    const activeMembersSpy = vi.spyOn(eventsApi, 'fetchActiveMembers').mockResolvedValue([
+      { id: 'm-1', fullName: 'Aminata Ndiaye', memberNumber: 'DH-001' },
+      { id: 'm-3', fullName: 'Fatou Fall', memberNumber: 'DH-003' },
+    ]);
     const syncSpy = vi.spyOn(eventsApi, 'syncParticipants').mockResolvedValue({
       eventId: 'ev-1',
       attendanceSummary: summaryFixture,
@@ -211,8 +214,13 @@ describe('Frontend TDD — Lot 4 C1 : Événements, Présences, RSVP & Lien Coll
 
     await userEvent.click(within(dialog).getByRole('button', { name: /Sélectionner des membres/i }));
     await waitFor(() => {
-      expect(within(dialog).getByText(/sélection nominative requiert/i)).toBeInTheDocument();
+      expect(within(dialog).getByLabelText(/Fatou Fall/i)).toBeInTheDocument();
     });
+    expect(activeMembersSpy).toHaveBeenCalled();
+    expect(membersListSpy).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByLabelText(/Fatou Fall/i));
+    await userEvent.click(within(dialog).getByRole('button', { name: /Ajouter la sélection/i }));
+    await waitFor(() => expect(syncSpy).toHaveBeenCalledWith('ev-1', { mode: 'selected', memberIds: ['m-3'] }));
 
     await userEvent.click(within(dialog).getAllByRole('button', { name: /^Absent$/i })[0]);
     await waitFor(() => expect(markSpy).toHaveBeenCalledWith('ev-1', [{ memberId: 'm-1', status: 'absent' }]));

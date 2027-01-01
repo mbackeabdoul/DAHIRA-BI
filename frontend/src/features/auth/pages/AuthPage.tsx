@@ -36,9 +36,11 @@ export function AuthPage({ initialTab = 'login' }: { initialTab?: 'login' | 'reg
         return;
       }
       await refreshSession();
-      navigate(res.permissions.includes('members:manage') ? '/members' : '/my-space', {
-        replace: true,
-      });
+      const targetPath =
+        res.account.accountType === 'dieuwrigne' || res.permissions.length > 0
+          ? '/dashboard'
+          : '/my-space';
+      navigate(targetPath, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429 && err.retryAfterSeconds) {
@@ -66,7 +68,7 @@ export function AuthPage({ initialTab = 'login' }: { initialTab?: 'login' | 'reg
     try {
       await registerMutation.mutateAsync(payload);
       await refreshSession();
-      navigate('/members', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 429 && err.retryAfterSeconds) {

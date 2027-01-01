@@ -114,6 +114,7 @@ describe('Frontend TDD — Lot 4 C2 : Paramètres, Images, Export, Journal & App
     const listLogsSpy = vi
       .spyOn(settingsApi, 'listActivityLogs')
       .mockResolvedValueOnce(logsFixture)
+      .mockResolvedValueOnce({ ...logsFixture, total: 1, items: [logsFixture.items[1]] })
       .mockResolvedValueOnce({ ...logsFixture, total: 1, items: [logsFixture.items[1]] });
     const createUrlSpy = vi.fn().mockReturnValue('blob:mock-export');
     const revokeUrlSpy = vi.fn();
@@ -137,6 +138,14 @@ describe('Frontend TDD — Lot 4 C2 : Paramètres, Images, Export, Journal & App
     await userEvent.selectOptions(screen.getByLabelText(/Catégorie/i), 'finances');
     await waitFor(() => {
       expect(listLogsSpy).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'finances', offset: 0 }), expect.any(AbortSignal));
+    });
+    const authorSelect = screen.getByLabelText(/Auteur/i);
+    await userEvent.selectOptions(authorSelect, 'acc-2');
+    await waitFor(() => {
+      expect(listLogsSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ category: 'finances', actorAccountId: 'acc-2', offset: 0 }),
+        expect.any(AbortSignal),
+      );
     });
   });
 

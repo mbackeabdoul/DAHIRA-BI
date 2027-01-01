@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { DomainError } from '../../domain/access-control.js';
 import type { AllowedImageMime } from '../../domain/media.js';
 
 export interface MemberPhotoTarget {
@@ -61,38 +62,42 @@ export class PrismaMemberPhotoRepository implements MemberPhotoRepository {
 
   async updatePhoto(
     memberId: string,
-    _dahiraId: string,
+    dahiraId: string,
     bytes: Uint8Array,
     mimeType: AllowedImageMime,
     now: Date,
   ): Promise<MemberPhotoUpdateResult> {
-    const updated = await this.prisma.member.update({
-      where: { id: memberId },
+    const updated = await this.prisma.member.updateMany({
+      where: { id: memberId, dahiraId },
       data: {
         photoBytes: Buffer.from(bytes),
         photoMimeType: mimeType,
         photoUpdatedAt: now,
       },
-      select: { id: true, photoUpdatedAt: true },
     });
+    if (updated.count !== 1) {
+      throw new DomainError(404, 'NOT_FOUND', 'Membre introuvable.');
+    }
     return {
-      memberId: updated.id,
+      memberId,
       hasPhoto: true,
       photoMimeType: mimeType,
-      photoUpdatedAt: (updated.photoUpdatedAt ?? now).toISOString(),
+      photoUpdatedAt: now.toISOString(),
     };
   }
 
-  async deletePhoto(memberId: string, _dahiraId: string): Promise<MemberPhotoDeleteResult> {
-    await this.prisma.member.update({
-      where: { id: memberId },
+  async deletePhoto(memberId: string, dahiraId: string): Promise<MemberPhotoDeleteResult> {
+    const updated = await this.prisma.member.updateMany({
+      where: { id: memberId, dahiraId },
       data: {
         photoBytes: null,
         photoMimeType: null,
         photoUpdatedAt: null,
       },
-      select: { id: true },
     });
+    if (updated.count !== 1) {
+      throw new DomainError(404, 'NOT_FOUND', 'Membre introuvable.');
+    }
     return {
       memberId,
       hasPhoto: false,

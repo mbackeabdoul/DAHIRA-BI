@@ -24,7 +24,7 @@ test.describe('E2E 08 — Caisse immuable, dépenses, contre-écritures et annul
       password: 'ChefPassword2026!',
     });
     expect(regRes.status()).toBe(201);
-    await expect(page).toHaveURL(/\/members$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
 
     // Créer un membre actif + configurer Sass + enregistrer un paiement Sass de 2000 FCFA
     const mRes = await page.request.post('/api/v1/members', {

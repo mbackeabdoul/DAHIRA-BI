@@ -1,11 +1,19 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
+import type { PrismaClient } from '@prisma/client';
 import type { ActivityLogRecorder } from '../../../src/modules/activity-logs/activity-log.recorder.js';
 import type { AuthenticatedContext } from '../../../src/modules/auth/auth.repository.js';
+import type { AuthService } from '../../../src/modules/auth/auth.service.js';
 import type { DashboardRepository } from '../../../src/modules/dashboard/dashboard.repository.js';
 import { DashboardService } from '../../../src/modules/dashboard/dashboard.service.js';
-import type { MemberPhotoRepository } from '../../../src/modules/members/member-photo.repository.js';
+import { EventsReadService } from '../../../src/modules/events/events-read.service.js';
+import type { EventsRepository } from '../../../src/modules/events/events.repository.js';
+import {
+  PrismaMemberPhotoRepository,
+  type MemberPhotoRepository,
+} from '../../../src/modules/members/member-photo.repository.js';
+import { createMemberPhotoRouter } from '../../../src/modules/members/member-photo.routes.js';
 import { MemberPhotoService } from '../../../src/modules/members/member-photo.service.js';
 import type { SettingsRepository } from '../../../src/modules/settings/settings.repository.js';
 import { SettingsService } from '../../../src/modules/settings/settings.service.js';
@@ -141,5 +149,123 @@ describe('Lot 4 B2: imageUploadMiddleware & Services RBAC/DB guards', () => {
     });
     expect(settingsRepo.getSettings).not.toHaveBeenCalled();
     expect(settingsRepo.loadExportData).not.toHaveBeenCalled();
+  });
+
+  it('EventsReadService.listActiveMembers enforces events:manage BEFORE DB and returns minimal active members', async () => {
+    const eventsRepo = {
+      listEvents: vi.fn(),
+      findEventById: vi.fn(),
+      createEvent: vi.fn(),
+      updateEvent: vi.fn(),
+      cancelEvent: vi.fn(),
+      syncParticipants: vi.fn(),
+      markAttendance: vi.fn(),
+      upsertRsvp: vi.fn(),
+      listActiveMembersForEvents: vi.fn().mockResolvedValue([
+        { id: MEMBER_1, fullName: 'Aminata Ndiaye', memberNumber: 'DH-001' },
+      ]),
+    } as unknown as EventsRepository;
+    const service = new EventsReadService(eventsRepo);
+
+    for (const perms of [[], ['finances:manage'], ['members:manage']] as const) {
+      await expect(
+        service.listActiveMembers(makeActor({ permissions: [...perms] })),
+      ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+    }
+    expect(eventsRepo.listActiveMembersForEvents).not.toHaveBeenCalled();
+
+    const result = await service.listActiveMembers(
+      makeActor({ permissions: ['events:manage'] }),
+    );
+    expect(result).toEqual({
+      members: [{ id: MEMBER_1, fullName: 'Aminata Ndiaye', memberNumber: 'DH-001' }],
+    });
+    expect(eventsRepo.listActiveMembersForEvents).toHaveBeenCalledWith('d1');
+  });
+
+  it('GET /:memberId/photo sets Cache-Control: no-store on 401/403/404 and private, no-store on 200', async () => {
+    const photoRepo: MemberPhotoRepository = {
+      findTarget: vi.fn(),
+      updatePhoto: vi.fn(),
+      deletePhoto: vi.fn(),
+      getPhoto: vi.fn().mockResolvedValue(null),
+    };
+    const recorder = { record: vi.fn() } as unknown as ActivityLogRecorder;
+    const photoService = new MemberPhotoService(photoRepo, recorder);
+
+    const resolveSession = vi.fn();
+    const authService = { resolveSession } as unknown as AuthService;
+
+    const app = express();
+    app.use('/members', createMemberPhotoRouter(authService, photoService));
+    app.use(errorHandler);
+
+    // 401 unauthenticated
+    resolveSession.mockResolvedValueOnce(null);
+    const res401 = await request(app).get(`/members/${MEMBER_1}/photo`);
+    expect(res401.status).toBe(401);
+    expect(res401.headers['cache-control']).toBe('no-store');
+
+    // 403 forbidden (different member without members:manage)
+    resolveSession.mockResolvedValueOnce(makeActor({ memberId: MEMBER_1, permissions: [] }));
+    const res403 = await request(app).get(`/members/${MEMBER_2}/photo`).set('Cookie', 'sid=ok');
+    expect(res403.status).toBe(403);
+    expect(res403.headers['cache-control']).toBe('no-store');
+
+    // 404 photo missing
+    resolveSession.mockResolvedValueOnce(makeActor({ memberId: MEMBER_1, permissions: [] }));
+    const res404 = await request(app).get(`/members/${MEMBER_1}/photo`).set('Cookie', 'sid=ok');
+    expect(res404.status).toBe(404);
+    expect(res404.headers['cache-control']).toBe('no-store');
+
+    // 200 photo found -> private, no-store
+    vi.mocked(photoRepo.getPhoto).mockResolvedValueOnce({
+      bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+      mimeType: 'image/png',
+      updatedAt: new Date('2027-02-15T10:00:00.000Z'),
+    });
+    resolveSession.mockResolvedValueOnce(makeActor({ memberId: MEMBER_1, permissions: [] }));
+    const res200 = await request(app).get(`/members/${MEMBER_1}/photo`).set('Cookie', 'sid=ok');
+    expect(res200.status).toBe(200);
+    expect(res200.headers['cache-control']).toBe('private, no-store');
+  });
+
+  it('PrismaMemberPhotoRepository scopes updatePhoto and deletePhoto by dahiraId and throws 404 on mismatch', async () => {
+    const updateMany = vi.fn();
+    const prisma = { member: { updateMany } } as unknown as PrismaClient;
+    const repo = new PrismaMemberPhotoRepository(prisma);
+    const now = new Date('2027-02-15T10:00:00.000Z');
+
+    updateMany.mockResolvedValueOnce({ count: 1 });
+    const updated = await repo.updatePhoto(MEMBER_1, 'dah-A', new Uint8Array([1, 2]), 'image/png', now);
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: MEMBER_1, dahiraId: 'dah-A' },
+      data: expect.objectContaining({ photoMimeType: 'image/png', photoUpdatedAt: now }),
+    });
+    expect(updated).toEqual({
+      memberId: MEMBER_1,
+      hasPhoto: true,
+      photoMimeType: 'image/png',
+      photoUpdatedAt: now.toISOString(),
+    });
+
+    updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      repo.updatePhoto(MEMBER_1, 'dah-OTHER', new Uint8Array([1, 2]), 'image/png', now),
+    ).rejects.toMatchObject({ statusCode: 404, code: 'NOT_FOUND' });
+
+    updateMany.mockResolvedValueOnce({ count: 1 });
+    const deleted = await repo.deletePhoto(MEMBER_1, 'dah-A');
+    expect(updateMany).toHaveBeenLastCalledWith({
+      where: { id: MEMBER_1, dahiraId: 'dah-A' },
+      data: { photoBytes: null, photoMimeType: null, photoUpdatedAt: null },
+    });
+    expect(deleted).toEqual({ memberId: MEMBER_1, hasPhoto: false, photoUpdatedAt: null });
+
+    updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(repo.deletePhoto(MEMBER_1, 'dah-OTHER')).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+    });
   });
 });

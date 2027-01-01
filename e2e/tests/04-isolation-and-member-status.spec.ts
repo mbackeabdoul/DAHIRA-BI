@@ -30,6 +30,8 @@ test.describe('E2E 04 — Isolation inter-dahiras (RM-15), non-désactivation du
       password: 'AlphaPassword2026!',
     });
     expect(regA.status()).toBe(201);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.locator('aside').getByRole('link', { name: 'Membres' }).click();
     await expect(page).toHaveURL(/\/members$/);
 
     const rolesARes = await page.request.get('/api/v1/roles');
@@ -49,6 +51,8 @@ test.describe('E2E 04 — Isolation inter-dahiras (RM-15), non-désactivation du
         password: 'BetaPassword2026!',
       });
       expect(regB.status()).toBe(201);
+      await expect(pageB).toHaveURL(/\/dashboard$/);
+      await pageB.locator('aside').getByRole('link', { name: 'Membres' }).click();
       await expect(pageB).toHaveURL(/\/members$/);
 
       const createdB = await createMemberViaUI(pageB, {
@@ -108,6 +112,8 @@ test.describe('E2E 04 — Isolation inter-dahiras (RM-15), non-désactivation du
     });
     expect(regRes.status()).toBe(201);
     const dieuwrigneMemberId = (await regRes.json()).member.id as string;
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.locator('aside').getByRole('link', { name: 'Membres' }).click();
     await expect(page).toHaveURL(/\/members$/);
 
     // 1. UI : sur la fiche du Dieuwrigne, pas de bouton de désactivation + mention explicite

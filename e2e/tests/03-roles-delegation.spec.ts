@@ -39,6 +39,8 @@ test.describe('E2E 03 — Gestion des rôles personnalisés (4 permissions fixes
       password: 'ChefPassword2026!',
     });
     expect(regRes.status()).toBe(201);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.locator('aside').getByRole('link', { name: 'Membres' }).click();
     await expect(page).toHaveURL(/\/members$/);
 
     // 2. Créer un membre qui recevra la délégation + un second membre cible
@@ -117,14 +119,16 @@ test.describe('E2E 03 — Gestion des rôles personnalisés (4 permissions fixes
       await inputByLabel(pwdForm, 'Confirmer le nouveau mot de passe').fill('DelegatePass2026!');
       await pwdForm.getByRole('button', { name: 'Valider le nouveau mot de passe' }).click();
 
-      // La déléguée accède à /members mais PAS à /roles ni à la réinitialisation de mot de passe
-      await expect(delegatePage).toHaveURL(/\/members$/);
+      // La déléguée est redirigée vers /dashboard (Q6) et accède à /members mais PAS à /roles ni à la réinitialisation
+      await expect(delegatePage).toHaveURL(/\/dashboard$/);
       await expect(
         delegatePage.locator('aside').getByRole('link', { name: 'Membres' }),
       ).toBeVisible();
       await expect(delegatePage.locator('aside').getByRole('link', { name: 'Rôles' })).toHaveCount(
         0,
       );
+      await delegatePage.locator('aside').getByRole('link', { name: 'Membres' }).click();
+      await expect(delegatePage).toHaveURL(/\/members$/);
 
       // Elle peut consulter la fiche d'Ousmane Ba
       await delegatePage.getByRole('button', { name: /Ousmane Ba/i }).click();

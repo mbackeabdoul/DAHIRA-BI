@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserCheck, Users } from 'lucide-react';
-import { ApiError } from '../../api/httpClient';
-import { membersApi } from '../../api/members.api';
 import {
   ATTENDANCE_LABELS,
+  EVENT_ACTIVE_MEMBERS_QUERY_KEY,
   EVENTS_QUERY_KEY,
   RSVP_LABELS,
   eventsApi,
@@ -42,8 +41,8 @@ export function EventAttendanceSection({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const membersQuery = useQuery({
-    queryKey: ['members', 'active-for-events'],
-    queryFn: ({ signal }) => membersApi.list({ status: 'active' }, signal),
+    queryKey: EVENT_ACTIVE_MEMBERS_QUERY_KEY,
+    queryFn: ({ signal }) => eventsApi.fetchActiveMembers(signal),
     enabled: pickerOpen && isScheduled,
     retry: false,
   });
@@ -75,9 +74,6 @@ export function EventAttendanceSection({
       setErrorMsg(getEventApiErrorMessage(err, 'Impossible d’enregistrer cette présence.'));
     },
   });
-
-  const isMembersForbidden =
-    membersQuery.error instanceof ApiError && membersQuery.error.status === 403;
 
   function toggleMember(memberId: string) {
     setSelectedIds((prev) =>
@@ -156,11 +152,6 @@ export function EventAttendanceSection({
         <div className="p-4 rounded-2xl bg-[#FAF8F3] border border-[#E5E2D9] space-y-3">
           {membersQuery.isLoading ? (
             <p className="text-xs text-[#707A6A]">Chargement des membres actifs…</p>
-          ) : isMembersForbidden ? (
-            <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">
-              La sélection nominative requiert la permission de gestion des membres. Vous pouvez
-              utiliser « Tous les membres actifs » ci-dessus.
-            </p>
           ) : membersQuery.error ? (
             <p className="text-xs text-red-800">
               {getEventApiErrorMessage(membersQuery.error, 'Impossible de charger les membres.')}

@@ -140,8 +140,8 @@ test.describe('E2E 10 — Sécurité Lot 2 : permissions & révocation (RM-04), 
       await tresoPage.getByLabel('Confirmer le nouveau mot de passe').fill('TresoPass2026!');
       await tresoPage.getByRole('button', { name: 'Valider le nouveau mot de passe' }).click();
 
-      // Redirigé par défaut vers /sass (car finances:manage sans members:manage)
-      await expect(tresoPage).toHaveURL(/\/sass$/);
+      // Redirigé par défaut vers /dashboard (Q6 — responsable avec ≥ 1 permission)
+      await expect(tresoPage).toHaveURL(/\/dashboard$/);
       await expect(tresoPage.locator('aside').getByRole('link', { name: 'Sass mensuel' })).toBeVisible();
       await expect(tresoPage.locator('aside').getByRole('link', { name: 'Caisse' })).toBeVisible();
       await expect(tresoPage.locator('aside').getByRole('link', { name: 'Membres' })).toHaveCount(0);
@@ -220,7 +220,7 @@ test.describe('E2E 10 — Sécurité Lot 2 : permissions & révocation (RM-04), 
       await secPage.getByLabel('Confirmer le nouveau mot de passe').fill('SecretairePass2026!');
       await secPage.getByRole('button', { name: 'Valider le nouveau mot de passe' }).click();
 
-      await expect(secPage).toHaveURL(/\/members$/);
+      await expect(secPage).toHaveURL(/\/dashboard$/);
       await expect(secPage.locator('aside').getByRole('link', { name: 'Membres' })).toBeVisible();
       await expect(secPage.locator('aside').getByRole('link', { name: 'Sass mensuel' })).toHaveCount(0);
       await expect(secPage.locator('aside').getByRole('link', { name: 'Caisse' })).toHaveCount(0);

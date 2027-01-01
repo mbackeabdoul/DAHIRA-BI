@@ -28,6 +28,10 @@ export class PrismaEventsRepository implements EventsRepository {
     return this.readRepo.findEventById(dahiraId, eventId);
   }
 
+  listActiveMembersForEvents(dahiraId: string) {
+    return this.readRepo.listActiveMembersForEvents(dahiraId);
+  }
+
   createEvent(input: {
     dahiraId: string;
     title: string;

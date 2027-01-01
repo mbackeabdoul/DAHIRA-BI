@@ -67,6 +67,7 @@ export function createMemberPhotoRouter(
 
   router.get(
     '/:memberId/photo',
+    setNoStore,
     requireAuth,
     dahiraAccess,
     async (req, res, next) => {

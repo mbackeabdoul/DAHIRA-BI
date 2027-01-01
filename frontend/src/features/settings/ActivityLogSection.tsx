@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, History, RotateCcw } from 'lucide-react';
 import {
@@ -35,16 +35,20 @@ function formatDateTimeFr(iso: string): string {
 export function ActivityLogSection() {
   const baseId = useId();
   const categoryId = `${baseId}-category`;
+  const actorId = `${baseId}-actor`;
   const fromId = `${baseId}-from`;
   const toId = `${baseId}-to`;
 
   const [category, setCategory] = useState<'' | ActivityCategory>('');
+  const [actorAccountId, setActorAccountId] = useState('');
+  const [knownActors, setKnownActors] = useState<Array<{ id: string; fullName: string }>>([]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [offset, setOffset] = useState(0);
 
   const queryParams = {
     ...(category ? { category } : {}),
+    ...(actorAccountId ? { actorAccountId } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
     limit: PAGE_SIZE,
@@ -57,13 +61,33 @@ export function ActivityLogSection() {
   });
 
   const items = logsQuery.data?.items ?? [];
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    setKnownActors((prev) => {
+      const map = new Map(prev.map((a) => [a.id, a.fullName]));
+      let changed = false;
+      for (const item of items) {
+        if (item.actor.id && map.get(item.actor.id) !== item.actor.fullName) {
+          map.set(item.actor.id, item.actor.fullName);
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      return [...map.entries()]
+        .map(([id, fullName]) => ({ id, fullName }))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    });
+  }, [items]);
+
   const total = logsQuery.data?.total ?? 0;
   const hasPrev = offset > 0;
   const hasNext = offset + PAGE_SIZE < total;
-  const hasFilters = Boolean(category || from || to);
+  const hasFilters = Boolean(category || actorAccountId || from || to);
 
   function resetFilters() {
     setCategory('');
+    setActorAccountId('');
     setFrom('');
     setTo('');
     setOffset(0);
@@ -89,7 +113,7 @@ export function ActivityLogSection() {
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-[#FAF8F3] border border-[#E5E2D9] rounded-xl p-3.5 items-end">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-[#FAF8F3] border border-[#E5E2D9] rounded-xl p-3.5 items-end">
         <div>
           <label htmlFor={categoryId} className="block text-xs font-semibold text-[#404A3B] mb-1">
             Catégorie
@@ -97,17 +121,29 @@ export function ActivityLogSection() {
           <select
             id={categoryId}
             value={category}
-            onChange={(e) => {
-              setCategory(e.target.value as '' | ActivityCategory);
-              setOffset(0);
-            }}
+            onChange={(e) => { setCategory(e.target.value as '' | ActivityCategory); setOffset(0); }}
             className="w-full h-10 px-3 rounded-xl border border-[#D1CEC5] bg-white text-sm"
           >
             <option value="">Toutes les catégories</option>
             {ACTIVITY_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {ACTIVITY_CATEGORY_LABELS[cat]}
-              </option>
+              <option key={cat} value={cat}>{ACTIVITY_CATEGORY_LABELS[cat]}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor={actorId} className="block text-xs font-semibold text-[#404A3B] mb-1">
+            Auteur
+          </label>
+          <select
+            id={actorId}
+            value={actorAccountId}
+            onChange={(e) => { setActorAccountId(e.target.value); setOffset(0); }}
+            className="w-full h-10 px-3 rounded-xl border border-[#D1CEC5] bg-white text-sm"
+          >
+            <option value="">Tous les auteurs</option>
+            {knownActors.map((actor) => (
+              <option key={actor.id} value={actor.id}>{actor.fullName}</option>
             ))}
           </select>
         </div>
@@ -120,10 +156,7 @@ export function ActivityLogSection() {
             id={fromId}
             type="date"
             value={from}
-            onChange={(e) => {
-              setFrom(e.target.value);
-              setOffset(0);
-            }}
+            onChange={(e) => { setFrom(e.target.value); setOffset(0); }}
             className="w-full h-10 px-3 rounded-xl border border-[#D1CEC5] bg-white text-sm"
           />
         </div>
@@ -136,10 +169,7 @@ export function ActivityLogSection() {
             id={toId}
             type="date"
             value={to}
-            onChange={(e) => {
-              setTo(e.target.value);
-              setOffset(0);
-            }}
+            onChange={(e) => { setTo(e.target.value); setOffset(0); }}
             className="w-full h-10 px-3 rounded-xl border border-[#D1CEC5] bg-white text-sm"
           />
         </div>

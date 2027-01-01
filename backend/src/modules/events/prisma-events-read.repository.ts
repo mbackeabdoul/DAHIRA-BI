@@ -8,6 +8,7 @@ import type {
 } from '../../domain/events.js';
 import type {
   ActiveMemberRef,
+  EventActiveMemberDto,
   EventFullRecord,
   EventParticipantDto,
   ListEventsFilterQuery,
@@ -189,5 +190,23 @@ export class PrismaEventsReadRepository {
       event: mapEventRow(row),
       activeMembers,
     };
+  }
+
+  async listActiveMembersForEvents(dahiraId: string): Promise<EventActiveMemberDto[]> {
+    const rows = await this.prisma.member.findMany({
+      where: { dahiraId, status: 'active' },
+      select: {
+        id: true,
+        memberNumber: true,
+        account: { select: { fullName: true } },
+      },
+      orderBy: [{ account: { fullName: 'asc' } }, { memberNumber: 'asc' }],
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      fullName: row.account.fullName,
+      memberNumber: row.memberNumber,
+    }));
   }
 }

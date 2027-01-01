@@ -33,7 +33,7 @@ test.describe('E2E 12 — Diayante : campagnes, promesse membre, confirmation, d
       password: 'ChefPassword2026!',
     });
     expect(regRes.status()).toBe(201);
-    await expect(page).toHaveURL(/\/members$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
 
     const khadija = await createMemberApi(page, { fullName: 'Khadija Diagne', phone: '776200002' });
     const disabled = await createMemberApi(page, { fullName: 'Modou Desactive', phone: '776200003' });

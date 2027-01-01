@@ -44,6 +44,17 @@ export function createEventsRouter(
   });
 
   // Declared strictly BEFORE /:eventId
+  router.get('/active-members', async (req, res, next) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      const result = await readService.listActiveMembers(req.auth!);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Declared strictly BEFORE /:eventId
   router.get('/me', async (req, res, next) => {
     try {
       const events = await readService.getMyEvents(req.auth!, {

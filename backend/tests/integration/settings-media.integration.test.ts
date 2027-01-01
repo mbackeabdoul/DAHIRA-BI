@@ -108,9 +108,13 @@ describe.skipIf(!TEST_DB_URL)('Integration PostgreSQL — Lot 4 Paramètres, Log
       ip: '198.51.100.65',
     });
 
-    // Initially no logo or photo -> 404
-    expect((await dahira.member1.agent.get('/api/v1/dahira/logo')).status).toBe(404);
-    expect((await dahira.member1.agent.get(`/api/v1/members/${dahira.member1.memberId}/photo`)).status).toBe(404);
+    // Initially no logo or photo -> 404 with Cache-Control: no-store
+    const noLogoRes = await dahira.member1.agent.get('/api/v1/dahira/logo');
+    expect(noLogoRes.status).toBe(404);
+    expect(noLogoRes.headers['cache-control']).toBe('no-store');
+    const noPhotoRes = await dahira.member1.agent.get(`/api/v1/members/${dahira.member1.memberId}/photo`);
+    expect(noPhotoRes.status).toBe(404);
+    expect(noPhotoRes.headers['cache-control']).toBe('no-store');
 
     // Reject malicious / invalid files on both logo & member photo -> 400 INVALID_IMAGE
     const invalidFiles: Array<{ mime: string; payload: Buffer }> = [

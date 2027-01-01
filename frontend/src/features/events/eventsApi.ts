@@ -1,6 +1,13 @@
 import { ApiError, httpClient } from '../../api/httpClient';
 
 export const EVENTS_QUERY_KEY = ['events'] as const;
+export const EVENT_ACTIVE_MEMBERS_QUERY_KEY = ['events', 'active-members'] as const;
+
+export interface EventActiveMemberDto {
+  id: string;
+  fullName: string;
+  memberNumber: string;
+}
 
 export const EVENT_TYPES = ['reunion', 'gamou', 'magal', 'ziar', 'xassida', 'autre'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
@@ -264,6 +271,14 @@ export const eventsApi = {
     return data;
   },
 
+  async fetchActiveMembers(signal?: AbortSignal): Promise<EventActiveMemberDto[]> {
+    const { data } = await httpClient.get<{ members: EventActiveMemberDto[] }>(
+      '/events/active-members',
+      { signal },
+    );
+    return data.members;
+  },
+
   async upsertRsvp(eventId: string, status: EventRsvpStatus): Promise<EventRsvpResultDto> {
     const { data } = await httpClient.put<EventRsvpResultDto>(`/events/${eventId}/rsvp`, {
       status,
@@ -271,3 +286,7 @@ export const eventsApi = {
     return data;
   },
 };
+
+export function fetchActiveEventMembers(signal?: AbortSignal): Promise<EventActiveMemberDto[]> {
+  return eventsApi.fetchActiveMembers(signal);
+}

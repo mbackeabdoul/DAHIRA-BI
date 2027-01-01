@@ -162,4 +162,40 @@ describe('Domain: Image upload binary magic bytes validation (Q4)', () => {
     badWebp.set([0xff, 0xff, 0xff, 0x00], 4);
     expect(detectImageMimeFromMagicBytes(badWebp)).toBeNull();
   });
+
+  it('accepts genuine JPEG/PNG containing legitimate Adobe XMP <?xml metadata while still rejecting leading <?xml streams', () => {
+    const encoder = new TextEncoder();
+    const xmpPacket =
+      'http://ns.adobe.com/xap/1.0/\0<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><?xml version="1.0" encoding="UTF-8"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF></rdf:RDF></x:xmpmeta>';
+    const xmpBytes = encoder.encode(xmpPacket);
+    const jpegWithXmp = makeValidJpeg(64 + xmpBytes.length, 0xe1);
+    jpegWithXmp.set(xmpBytes, 16);
+
+    expect(detectImageMimeFromMagicBytes(jpegWithXmp)).toBe('image/jpeg');
+    const validated = validateUploadedImage(jpegWithXmp, 'image/jpeg');
+    expect(validated.mimeType).toBe('image/jpeg');
+    expect(validated.sizeBytes).toBe(jpegWithXmp.length);
+
+    // Leading XML declaration without valid image signature must remain rejected
+    const leadingXml = encoder.encode('  <?xml version="1.0"?><metadata/>');
+    expect(detectImageMimeFromMagicBytes(leadingXml)).toBeNull();
+    expect(() => validateUploadedImage(leadingXml, 'image/jpeg')).toThrowError(DomainError);
+  });
+
+  it('rejects polyglot images containing <script> or <svg> beyond the first 64 KiB (up to 512 KiB) with 400 INVALID_IMAGE', () => {
+    const encoder = new TextEncoder();
+    const largePolyglot = makeValidPng(80 * 1024);
+    const payload = encoder.encode('<script>alert("late-polyglot")</script>');
+    largePolyglot.set(payload, 70 * 1024);
+
+    expect(detectImageMimeFromMagicBytes(largePolyglot)).toBeNull();
+    try {
+      validateUploadedImage(largePolyglot, 'image/png');
+      expect.fail('Expected INVALID_IMAGE for polyglot past 64 KiB');
+    } catch (e) {
+      const err = e as DomainError;
+      expect(err.statusCode).toBe(400);
+      expect(err.code).toBe('INVALID_IMAGE');
+    }
+  });
 });

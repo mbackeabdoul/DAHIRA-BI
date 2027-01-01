@@ -175,7 +175,8 @@ test.describe('E2E 13 — Rapport financier mensuel (CSV/PDF) et Cartes de membr
     await disableMemberApi(page, disabled.id);
 
     const externalRequests = trackExternalRequests(page);
-    await page.reload();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.locator('aside').getByRole('link', { name: 'Membres' }).click();
     await expect(page).toHaveURL(/\/members$/);
 
     // Ouvrir modale carte sur membre actif Mariama Sow

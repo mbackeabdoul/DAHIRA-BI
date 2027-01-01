@@ -25,6 +25,8 @@ test.describe('E2E 06 — Déconnexion, vidage du cache et coquille hors ligne (
       password: 'CachePassword2026!',
     });
     expect(regRes.status()).toBe(201);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.locator('aside').getByRole('link', { name: 'Membres' }).click();
     await expect(page).toHaveURL(/\/members$/);
     await expect(page.getByRole('heading', { name: 'Abdoulaye Ndiaye' })).toBeVisible();
 

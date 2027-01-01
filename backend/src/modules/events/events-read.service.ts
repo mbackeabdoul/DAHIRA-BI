@@ -11,6 +11,7 @@ import {
 import type { AuthenticatedContext } from '../auth/auth.repository.js';
 import type {
   ActiveMemberRef,
+  EventActiveMemberDto,
   EventDetailDto,
   EventFullRecord,
   EventLinkedCollectionDto,
@@ -262,5 +263,13 @@ export class EventsReadService {
       attendanceSummary: computeEventAttendanceSummary(found.event.participants),
       participants: found.event.participants,
     };
+  }
+
+  async listActiveMembers(
+    actor: AuthenticatedContext,
+  ): Promise<{ members: EventActiveMemberDto[] }> {
+    assertHasPermission(actor.permissions, 'events:manage');
+    const members = await this.repo.listActiveMembersForEvents(actor.dahiraId!);
+    return { members };
   }
 }

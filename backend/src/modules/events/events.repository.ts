@@ -144,6 +144,12 @@ export interface ActiveMemberRef {
   memberStatus: 'active';
 }
 
+export interface EventActiveMemberDto {
+  id: string;
+  fullName: string;
+  memberNumber: string;
+}
+
 export interface EventsRepository {
   listEvents(query: ListEventsFilterQuery): Promise<{
     events: EventFullRecord[];
@@ -153,6 +159,7 @@ export interface EventsRepository {
     dahiraId: string,
     eventId: string,
   ): Promise<{ event: EventFullRecord; activeMembers: ActiveMemberRef[] } | null>;
+  listActiveMembersForEvents(dahiraId: string): Promise<EventActiveMemberDto[]>;
   createEvent(input: {
     dahiraId: string;
     title: string;

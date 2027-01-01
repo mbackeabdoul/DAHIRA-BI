@@ -6,7 +6,46 @@ Le format suit les conventions de [Keep a Changelog](https://keepachangelog.com/
 
 ## [Unreleased]
 
-- Lot 3 finalisé sur la branche `feat/lot-3`, en attente de validation humaine avant fusion sur `main`.
+- Lot 4 finalisé sur la branche `feat/lot-4`, en attente de validation humaine avant fusion sur `main`.
+
+## [0.4.0] — Lot 4 : Événements, Présences/RSVP, Tableau de bord, Paramètres & Traçabilité
+
+### Ajouté
+
+- **Socle documentaire validé Lot 4** :
+  - Jalon **G1-Lot4** : backlog produit du Lot 4 et arbitrages validés Q1 à Q6 (`context-pack/11-lot4-backlog-po.md`).
+  - Jalon **G2-Lot4** : scénarios Gherkin valides/invalides (`context-pack/12-lot4-scenarios.md`) et architecture technique + contrat d'API Lot 4 (`context-pack/13-lot4-architecture.md`).
+- **Événements mourides, présences et RSVP (`backend/src/modules/events/`, `frontend/src/features/events/`, `/events`)** :
+  - Création, modification et consultation d'événements propres à la dahira (`GET`/`POST /api/v1/events`, `GET`/`PATCH /api/v1/events/:eventId`) avec **6 types mourides** (`Réunion`, `Gamou`, `Magal`, `Ziar`, `Xassida`, `Autre`) et validation titre/type/dates côté serveur (`RM-20`).
+  - Deux modes de consultation sur `/events` : vue **Liste** (filtrable par période *à venir* / *passés* / *tous*, statut et type) et vue **Calendrier** mensuel.
+  - **Annulation motivée sans suppression physique (`RM-21`, Q1)** : `POST /api/v1/events/:eventId/cancel` avec motif obligatoire ; un événement annulé refuse toute modification, nouvelle annulation, ajout de participant, pointage de présence, RSVP ou nouveau rattachement de collecte (`409`).
+  - **Gestion des participants & pointage officiel des présences (`events:manage`)** : association de tous les membres actifs ou d'une sélection (`PUT /api/v1/events/:eventId/participants`), feuille nominative réservée à `events:manage` (`GET /api/v1/events/:eventId/participants`, `403` sinon), pointage officiel (`present`, `absent`, `excused` via `PUT /api/v1/events/:eventId/attendance`) avec compteurs et taux calculés côté serveur, et refus de tout membre désactivé (`400 MEMBER_DISABLED`, `RM-13`).
+  - **Intention de participation RSVP par le membre (Q2)** : tout membre actif déclare son intention (`going`, `maybe`, `not_going` via `PUT /api/v1/events/:eventId/rsvp`) depuis **Mon espace → Événements**, strictement distincte du pointage officiel validé par `events:manage`.
+  - **Lien formel optionnel Collecte ↔ Événement (Q1)** : rattachement à la création d'une collecte (`POST /api/v1/collections`) ou sur une collecte ouverte (`PATCH /api/v1/collections/:collectionId/event`, `finances:manage`). La fiche événement affiche les collectes liées (montants exposés uniquement avec `finances:manage`). L'annulation d'un événement conserve intactes la collecte liée et la caisse immuable (`RM-09`, `RM-21`), avec mention « Événement annulé ».
+- **Tableau de bord synthétique, cloche d'alertes & partage WhatsApp (`backend/src/modules/dashboard/`, `frontend/src/features/dashboard/`, `/dashboard`)** :
+  - Page `/dashboard` (`GET /api/v1/dashboard`) réservée au Dieuwrigne et aux délégués disposant d'au moins une permission (`403` pour Membre simple et Super admin), avec indicateurs calculés et **strictement filtrés côté serveur selon les permissions** (`RM-24`) : membres actifs/désactivés (`members:manage`), solde de caisse, taux Sass du mois et collectes ouvertes (`finances:manage`), prochain événement et agenda proche.
+  - **Cloche d'alertes** dans l'en-tête (`AlertsBellPopover`) et section dédiée sur `/dashboard` exposant uniquement les alertes autorisées : retards Sass (`finances:manage`), collectes ouvertes à échéance ≤ 7 jours (`finances:manage`) et événements planifiés dans les 7 prochains jours.
+  - **Rappel WhatsApp pré-rédigé côté client (Q3)** : lien `wa.me` généré localement côté navigateur (`whatsapp.ts`, zéro appel serveur tiers ni secret).
+  - **Redirection après connexion (Q6)** : redirection automatique du Dieuwrigne et de tout délégué vers `/dashboard`, tandis que le Membre simple reste redirigé vers `/my-space`.
+- **Paramètres de la dahira & upload sécurisé Logo / Photo membre (`backend/src/modules/settings/`, `backend/src/modules/members/member-photo.*`, `frontend/src/features/settings/`, `/settings` & `/members`)** :
+  - Gestion des informations générales de la dahira (`GET`/`PATCH /api/v1/dahira/settings` : nom, ville, adresse, description) réservée exclusivement au Dieuwrigne (`RM-22`).
+  - **Upload sécurisé du logo de la dahira** (`PUT`/`DELETE /api/v1/dahira/logo`, Dieuwrigne seul) et de la **photo de membre** (`PUT`/`DELETE /api/v1/members/:memberId/photo`, `members:manage`, protection fiche Dieuwrigne `RM-06`) : formats **PNG, JPEG ou WebP uniquement, 512 Ko max**, stockés en base PostgreSQL et servis uniquement sur routes authentifiées isolées (`GET /api/v1/dahira/logo`, `GET /api/v1/members/:memberId/photo`), affichés dans l'en-tête, la fiche membre et la carte de membre (Q4) sans jamais modifier le contenu du QR code.
+- **Export JSON de sauvegarde sans secret & Journal d'activité (`backend/src/modules/settings/`, `backend/src/modules/activity-logs/`, `/settings`)** :
+  - **Export JSON complet (`GET /api/v1/dahira/export`, Dieuwrigne seul `RM-22`, Q5)** : archive structurée versionnée (`formatVersion: 1`) couvrant dahira, membres, rôles, Sass, collectes, Diayante, caisse, événements, présences et journal, portant `Cache-Control: no-store` et excluant tout `password_hash`, mot de passe temporaire, secret ou session (`RM-23`). L'import JSON destructif (`US-66`) reste reporté hors Lot 4 pour préserver l'immuabilité comptable.
+  - **Journal d'activité filtrable (`GET /api/v1/activity-logs`, Dieuwrigne seul `RM-22`)** : enregistrement serveur transverse (`ActivityLogRecorder`) des actions sensibles (membres, réinitialisations de mot de passe, rôles, finances/caisse, événements, paramètres, logo/photos, exports JSON) filtrable par catégorie, auteur et période, sans jamais journaliser de secret.
+- **Espace membre enrichi (`/my-space` en 7 onglets)** :
+  - Ajout de l'onglet **Événements** (`GET /api/v1/events/me`, `MyEventsTab`) permettant à chaque membre actif de consulter les événements de sa dahira, déclarer son RSVP et lire son propre statut de présence officielle (sans jamais voir les présences d'autrui, `RM-05`).
+- **Suites de tests et documentation** :
+  - Ajout des tests unitaires backend Lot 4 (`events`, `dashboard`, `media`, `dahira-export-and-logs`), des tests d'intégration PostgreSQL Lot 4 (`events`, `events-collections-link`, `dashboard`, `settings-media`, `export-and-activity-logs`, `lot4-isolation-rbac`) et des tests UI frontend Lot 4 (`lot4-dashboard`, `lot4-events`, `lot4-settings-media`), dans le respect de la limite `≤ 300 lignes/fichier`.
+  - Mise à jour de [`README.md`](README.md), [`CHANGELOG.md`](CHANGELOG.md) et [`docs/guide-utilisation.md`](docs/guide-utilisation.md) pour le Lot 4.
+
+### Sécurité
+
+- **Validation binaire stricte des images (Q4)** : vérification conjointe du `Content-Type` et des **magic bytes** (PNG, JPEG, WebP) côté serveur (`domain/media.ts` + `image-upload.middleware.ts`), limite stricte `512 Ko` (`413 IMAGE_TOO_LARGE`), rejet absolu de tout fichier SVG, HTML, XML ou polyglot (`400 INVALID_IMAGE`), service exclusivement authentifié et isolé par dahira avec en-têtes `X-Content-Type-Options: nosniff`, `Content-Disposition: inline` et `Cache-Control: private, no-store`.
+- **Export JSON sans secret (`RM-23`)** : sélection Prisma explicite excluant `passwordHash`, sessions et binaires, doublée d'une passe défensive récursive (`assertExportPayloadSafe`) et de l'en-tête `Cache-Control: no-store`.
+- **Filtrage serveur strict du tableau de bord et des alertes (`RM-24`)** : aucune requête ni clé membres/finances n'est calculée ou renvoyée sans la permission correspondante ; le Membre simple reçoit `403` sur `/api/v1/dashboard`.
+- **Prérogatives exclusives du Dieuwrigne (`RM-22`) & journal sans secret** : `403 FORBIDDEN` pour tout non-Dieuwrigne sur les paramètres, le logo, l'export JSON et le journal d'activité ; assainissement récursif des métadonnées journalisées (`sanitizeActivityMetadata`).
+- **Invariants transverses Lot 4** : `Cache-Control: no-store` généralisé sur toutes les routes Lot 4, préservation de l'immuabilité comptable lors de l'annulation d'événements (`RM-09`, `RM-21`), isolation multi-dahiras (`RM-15`), blocage dahira suspendue (`RM-16`), changement obligatoire de mot de passe (`RM-03`) et étanchéité totale super admin (`RM-18`).
 
 ## [0.3.0] — Lot 3 : Collectes, Diayante, Rapports mensuels & Cartes de membre
 

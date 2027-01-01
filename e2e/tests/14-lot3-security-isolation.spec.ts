@@ -119,13 +119,13 @@ test.describe('E2E 14 — Sécurité Lot 3 : 401, RM-03, RM-04 (Secrétaire/Tré
         temporaryPassword: sec.temporaryPassword,
         newPassword: 'SecretairePass2026!',
       });
-      await expect(secPage).toHaveURL(/\/members$/);
+      await expect(secPage).toHaveURL(/\/dashboard$/);
       for (const hiddenLabel of ['Collectes', 'Diayante', 'Rapports']) {
         await expect(secPage.locator('aside').getByRole('link', { name: hiddenLabel })).toHaveCount(0);
       }
       for (const blockedPath of ['/collections', '/diayante', '/reports']) {
         await secPage.goto(blockedPath);
-        await expect(secPage).toHaveURL(/\/members$/);
+        await expect(secPage).toHaveURL(/\/dashboard$/);
       }
       await expectAllApiErrors(
         [
@@ -153,7 +153,7 @@ test.describe('E2E 14 — Sécurité Lot 3 : 401, RM-03, RM-04 (Secrétaire/Tré
         temporaryPassword: treso.temporaryPassword,
         newPassword: 'TresorierPass2026!',
       });
-      await expect(tresoPage).toHaveURL(/\/sass$/);
+      await expect(tresoPage).toHaveURL(/\/dashboard$/);
       expect((await tresoPage.request.get('/api/v1/collections')).status()).toBe(200);
       expect((await tresoPage.request.get(`/api/v1/cash/reports/monthly?month=${month}`)).status()).toBe(200);
       expect((await tresoPage.request.get('/api/v1/members/me/card')).status()).toBe(200);

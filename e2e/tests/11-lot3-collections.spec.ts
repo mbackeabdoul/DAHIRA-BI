@@ -31,7 +31,7 @@ test.describe('E2E 11 — Collectes : création, paiements, espace membre, clôt
       password: 'ChefPassword2026!',
     });
     expect(regRes.status()).toBe(201);
-    await expect(page).toHaveURL(/\/members$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
 
     const awa = await createMemberApi(page, { fullName: 'Awa Ndiaye', phone: '776100002' });
     const oumar = await createMemberApi(page, { fullName: 'Oumar Ba', phone: '776100003' });
