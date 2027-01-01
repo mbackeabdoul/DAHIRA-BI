@@ -12,6 +12,8 @@ export interface AuthenticatedContext {
   dahiraName: string | null;
   dahiraCity: string | null;
   dahiraStatus: 'active' | 'suspended' | null;
+  dahiraHasLogo?: boolean;
+  dahiraLogoUpdatedAt?: string | null;
   memberId: string | null;
   permissions: PermissionId[];
 }
@@ -84,6 +86,7 @@ export interface SessionRecord {
     dahiraName: string | null;
     dahiraCity: string | null;
     dahiraStatus: 'active' | 'suspended' | null;
+    dahiraLogoUpdatedAt?: Date | null;
     memberId: string | null;
     memberStatus: 'active' | 'disabled' | null;
     rolePermissionLists: PermissionId[][];

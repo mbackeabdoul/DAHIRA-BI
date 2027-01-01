@@ -7,6 +7,7 @@ import {
   isValidYearMonth,
 } from '../../domain/sass.js';
 import type { AuthenticatedContext } from '../auth/auth.repository.js';
+import type { ActivityLogRecorder } from '../activity-logs/activity-log.recorder.js';
 import type {
   CancelCashEntryResult,
   CashEntryDto,
@@ -67,7 +68,10 @@ function getMonthUtcBounds(month: string): { start: Date; endExclusive: Date } {
 }
 
 export class CashService {
-  constructor(private readonly repo: CashRepository) {}
+  constructor(
+    private readonly repo: CashRepository,
+    private readonly activityLog?: ActivityLogRecorder,
+  ) {}
 
   async getSummary(
     actor: AuthenticatedContext,
@@ -164,7 +168,7 @@ export class CashService {
 
     const occurredAt = parseOptionalOccurredAt(input.occurredAt, now);
 
-    return this.repo.createManualIn({
+    const res = await this.repo.createManualIn({
       dahiraId: actor.dahiraId!,
       amount,
       label,
@@ -172,6 +176,17 @@ export class CashService {
       occurredAt,
       createdByAccountId: actor.accountId,
     });
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'finances',
+      action: 'cash.entry_recorded',
+      summary: `Entrée de caisse : ${label} (${amount} FCFA)`,
+      targetType: 'cash_entry',
+      targetId: res.entry.id,
+      metadata: { direction: 'in', entryType: 'manual_in', amount, receiptReference },
+    });
+    return res;
   }
 
   async createExpense(
@@ -213,7 +228,7 @@ export class CashService {
 
     const occurredAt = parseOptionalOccurredAt(input.occurredAt, now);
 
-    return this.repo.createExpense({
+    const res = await this.repo.createExpense({
       dahiraId: actor.dahiraId!,
       amount,
       category: input.category,
@@ -222,6 +237,17 @@ export class CashService {
       occurredAt,
       createdByAccountId: actor.accountId,
     });
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'finances',
+      action: 'cash.entry_recorded',
+      summary: `Dépense enregistrée : ${label} (${amount} FCFA)`,
+      targetType: 'cash_entry',
+      targetId: res.entry.id,
+      metadata: { direction: 'out', entryType: 'expense', category: input.category, amount, receiptReference },
+    });
+    return res;
   }
 
   async cancelEntry(
@@ -241,12 +267,23 @@ export class CashService {
       );
     }
 
-    return this.repo.cancelEntry({
+    const res = await this.repo.cancelEntry({
       dahiraId: actor.dahiraId!,
       entryId,
       reason,
       actorAccountId: actor.accountId,
       now,
     });
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'finances',
+      action: 'cash.entry_cancelled',
+      summary: `Annulation écriture de caisse (${reason})`,
+      targetType: 'cash_entry',
+      targetId: entryId,
+      metadata: { originalEntryId: entryId, reversalEntryId: res.reversalEntry.id, reason },
+    });
+    return res;
   }
 }

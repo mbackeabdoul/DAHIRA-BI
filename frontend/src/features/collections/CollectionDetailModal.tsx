@@ -1,7 +1,9 @@
-import { useId, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Coins, Lock, X } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, Coins, Lock, X } from 'lucide-react';
 import { formatDateFr, formatFcfa } from '../../lib/format';
+import { DASHBOARD_QUERY_KEY } from '../dashboard/dashboardApi';
+import { EVENTS_QUERY_KEY, eventsApi } from '../events/eventsApi';
 import { CloseCollectionModal } from './CloseCollectionModal';
 import { CollectionParticipantsSection } from './CollectionParticipantsSection';
 import { CollectionPaymentModal } from './CollectionPaymentModal';
@@ -19,10 +21,13 @@ interface CollectionDetailModalProps {
 
 export function CollectionDetailModal({ collectionId, onClose }: CollectionDetailModalProps) {
   const baseId = useId();
+  const qc = useQueryClient();
   const [participantStatus, setParticipantStatus] = useState<'' | ParticipantPaymentStatus>('');
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [closeModalOpen, setCloseModalOpen] = useState(false);
+  const [selectedEventId, setSelectedEventId] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   const detailQuery = useQuery({
     queryKey: [...COLLECTIONS_QUERY_KEY, 'detail', collectionId],
@@ -32,6 +37,35 @@ export function CollectionDetailModal({ collectionId, onClose }: CollectionDetai
   const detail = detailQuery.data;
   const col = detail?.collection;
   const isOpen = col?.status === 'open';
+
+  useEffect(() => {
+    setSelectedEventId(col?.event?.status === 'scheduled' ? col.event.id : '');
+  }, [col?.event?.id, col?.event?.status]);
+
+  const scheduledEventsQuery = useQuery({
+    queryKey: [...EVENTS_QUERY_KEY, 'scheduled-picker'],
+    queryFn: ({ signal }) => eventsApi.list({ status: 'scheduled' }, signal),
+    enabled: Boolean(isOpen),
+    retry: false,
+  });
+
+  const linkEventMutation = useMutation({
+    mutationFn: (nextEventId: string | null) => collectionsApi.linkEvent(collectionId, nextEventId),
+    onSuccess: (updated) => {
+      setLinkError(null);
+      setFeedback(
+        updated.event
+          ? `Collecte rattachée à « ${updated.event.title} ».`
+          : 'Collecte détachée de tout événement.',
+      );
+      void qc.invalidateQueries({ queryKey: COLLECTIONS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: EVENTS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEY });
+    },
+    onError: (err) => {
+      setLinkError(getCollectionApiErrorMessage(err, 'Impossible de modifier le lien événement.'));
+    },
+  });
   const allParticipants = detail?.participants ?? [];
   const visibleParticipants = participantStatus
     ? allParticipants.filter((p) => p.status === participantStatus)
@@ -135,6 +169,62 @@ export function CollectionDetailModal({ collectionId, onClose }: CollectionDetai
                   {col.closedAt && <span>Clôturée le {formatDateFr(col.closedAt)}</span>}
                 </div>
               </div>
+
+              {(col.event || isOpen) && (
+                <div className="p-4 rounded-2xl bg-white border border-[#E5E2D9] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#181D16]">
+                      <CalendarDays className="w-4 h-4 text-[#C9A227]" />
+                      <span>Événement lié</span>
+                    </div>
+                    {col.event?.status === 'cancelled' && (
+                      <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+                        Événement annulé
+                      </span>
+                    )}
+                  </div>
+                  {col.event ? (
+                    <p className="text-xs text-[#404A3B]">
+                      <strong>{col.event.title}</strong> ({formatDateFr(col.event.startsAt)})
+                      {col.event.status === 'cancelled'
+                        ? ' — La collecte et ses paiements restent intacts.'
+                        : ''}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[#707A6A]">Aucun événement rattaché.</p>
+                  )}
+                  {linkError && (
+                    <p className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                      {linkError}
+                    </p>
+                  )}
+                  {isOpen && (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <select
+                        aria-label="Événement rattaché"
+                        value={selectedEventId}
+                        onChange={(e) => setSelectedEventId(e.target.value)}
+                        className="flex-1 h-10 px-3 rounded-xl border border-[#D1CEC5] bg-white text-xs focus:outline-none focus:border-[#14532D]"
+                      >
+                        <option value="">Aucun événement lié (détacher)</option>
+                        {(scheduledEventsQuery.data ?? []).map((ev) => (
+                          <option key={ev.id} value={ev.id}>
+                            {ev.title} ({formatDateFr(ev.startsAt)})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={linkEventMutation.isPending}
+                        onClick={() => linkEventMutation.mutate(selectedEventId || null)}
+                        className="px-3.5 py-2 rounded-xl border border-[#14532D] bg-[#FAF8F3] text-[#14532D] text-xs font-semibold hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+                      >
+                        {linkEventMutation.isPending ? 'Mise à jour…' : 'Mettre à jour le lien'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {isOpen ? (
                 <div className="flex flex-wrap items-center justify-end gap-2.5">

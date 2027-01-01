@@ -22,12 +22,17 @@ export class MemberCardService {
     }
 
     return buildMemberCard({
+      memberId: member.id,
       dahiraName: actor.dahiraName,
       dahiraCity: actor.dahiraCity,
       fullName: member.fullName,
       memberNumber: member.memberNumber,
       joinedAt: member.joinedAt,
       status: member.status,
+      hasPhoto: member.hasPhoto ?? false,
+      photoUpdatedAt: member.photoUpdatedAt ?? null,
+      dahiraHasLogo: actor.dahiraHasLogo ?? false,
+      dahiraLogoUpdatedAt: actor.dahiraLogoUpdatedAt ?? null,
     });
   }
 
@@ -52,12 +57,17 @@ export class MemberCardService {
     }
 
     return buildMemberCard({
+      memberId: member.id,
       dahiraName: actor.dahiraName,
       dahiraCity: actor.dahiraCity,
       fullName: member.fullName,
       memberNumber: member.memberNumber,
       joinedAt: member.joinedAt,
       status: member.status,
+      hasPhoto: member.hasPhoto ?? false,
+      photoUpdatedAt: member.photoUpdatedAt ?? null,
+      dahiraHasLogo: actor.dahiraHasLogo ?? false,
+      dahiraLogoUpdatedAt: actor.dahiraLogoUpdatedAt ?? null,
     });
   }
 }

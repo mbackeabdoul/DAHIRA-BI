@@ -27,6 +27,10 @@ export type ErrorCode =
   | 'CAMPAIGN_CLOSED'
   | 'CAMPAIGN_ALREADY_CLOSED'
   | 'ALREADY_CONFIRMED'
+  | 'EVENT_CANCELLED'
+  | 'EVENT_ALREADY_CANCELLED'
+  | 'INVALID_IMAGE'
+  | 'IMAGE_TOO_LARGE'
   | 'RATE_LIMITED'
   | 'INTERNAL_ERROR';
 
@@ -220,4 +224,35 @@ export function assertCanManageRoles(actorAccountType: AccountRoleType): void {
       'Seul le Dieuwrigne peut gérer les rôles.',
     );
   }
+}
+
+export function assertIsDieuwrigne(actorAccountType: AccountRoleType): void {
+  if (actorAccountType !== 'dieuwrigne') {
+    throw new DomainError(
+      403,
+      'FORBIDDEN',
+      'Cette action est réservée exclusivement au Dieuwrigne.',
+    );
+  }
+}
+
+export function assertCanAccessDashboard(
+  accountType: AccountRoleType,
+  effectivePermissions: readonly PermissionId[],
+): void {
+  if (accountType === 'super_admin') {
+    throw new DomainError(
+      403,
+      'FORBIDDEN',
+      'Accès refusé au tableau de bord de la dahira.',
+    );
+  }
+  if (accountType === 'dieuwrigne' || effectivePermissions.length > 0) {
+    return;
+  }
+  throw new DomainError(
+    403,
+    'FORBIDDEN',
+    'Accès au tableau de bord réservé aux responsables de la dahira.',
+  );
 }

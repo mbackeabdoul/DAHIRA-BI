@@ -13,7 +13,9 @@ import { acquireFinanceLock } from '../../infrastructure/finance-lock.js';
 import { isPrismaUniqueTarget } from '../auth/prisma-auth.repository.js';
 import type { CashEntryDto } from '../cash/cash.repository.js';
 import { CASH_ENTRY_INCLUDE, mapCashEntry } from '../cash/cash-entry-mapper.js';
+import { assertEventAvailableForCollectionLink } from './collections-event.repository.js';
 import {
+  COLLECTION_EVENT_SELECT,
   COLLECTION_INCLUDE,
   listActiveMembers,
   mapCollectionRow,
@@ -63,6 +65,7 @@ export class CollectionsRepository {
         ],
       },
       include: {
+        event: { select: COLLECTION_EVENT_SELECT },
         payments: {
           where: { memberId },
           orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }],
@@ -82,9 +85,13 @@ export class CollectionsRepository {
     isMandatory: boolean;
     scope: CollectionScope;
     participantMemberIds: string[];
+    eventId?: string | null;
     createdByAccountId: string;
   }) {
     return this.prisma.$transaction(async (tx) => {
+      if (input.eventId) {
+        await assertEventAvailableForCollectionLink(tx, input.dahiraId, input.eventId);
+      }
       if (input.scope === 'selected') {
         const members = await tx.member.findMany({
           where: { dahiraId: input.dahiraId, id: { in: input.participantMemberIds } },
@@ -105,6 +112,7 @@ export class CollectionsRepository {
       const created = await tx.collection.create({
         data: {
           dahiraId: input.dahiraId,
+          eventId: input.eventId ?? null,
           name: input.name,
           description: input.description,
           targetAmount: input.targetAmount,

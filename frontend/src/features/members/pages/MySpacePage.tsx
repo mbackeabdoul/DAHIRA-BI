@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import {
+  CalendarDays,
   Coins,
   CreditCard,
   FolderKanban,
@@ -11,13 +12,14 @@ import {
 import { ApiError } from '../../../api/httpClient';
 import { useChangePassword } from '../../auth/hooks/useAuthMutations';
 import { MemberCashSummaryCard } from '../../cash/components/MemberCashSummaryCard';
+import { MyEventsTab } from '../../events/MyEventsTab';
 import { MyCardTab } from '../../member-space/components/MyCardTab';
 import { MyCollectionsTab } from '../../member-space/components/MyCollectionsTab';
 import { MyDiayanteTab } from '../../member-space/components/MyDiayanteTab';
 import { MySassSection } from '../../sass/components/MySassSection';
 import { useMyMember } from '../hooks/useMembers';
 
-type MySpaceTab = 'profile' | 'sass' | 'collections' | 'diayante' | 'card' | 'cash';
+type MySpaceTab = 'profile' | 'sass' | 'collections' | 'diayante' | 'events' | 'card' | 'cash';
 
 export function MySpacePage() {
   const baseId = useId();
@@ -66,6 +68,7 @@ export function MySpacePage() {
     { id: 'sass', label: 'Mon Sass mensuel', icon: Coins },
     { id: 'collections', label: 'Collectes', icon: FolderKanban },
     { id: 'diayante', label: 'Diayante', icon: HeartHandshake },
+    { id: 'events', label: 'Événements', icon: CalendarDays },
     { id: 'card', label: 'Ma carte', icon: CreditCard },
     { id: 'cash', label: 'Synthèse caisse', icon: Landmark },
   ];
@@ -248,7 +251,14 @@ export function MySpacePage() {
         </div>
       )}
 
-      {/* Tab 5: Ma carte */}
+      {/* Tab 5: Événements */}
+      {activeTab === 'events' && (
+        <div role="tabpanel">
+          <MyEventsTab />
+        </div>
+      )}
+
+      {/* Tab 6: Ma carte */}
       {activeTab === 'card' && (
         <div role="tabpanel">
           <MyCardTab />

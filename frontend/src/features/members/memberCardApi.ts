@@ -3,6 +3,7 @@ import { ApiError, httpClient } from '../../api/httpClient';
 export const MEMBER_CARD_QUERY_KEY = ['members', 'card'] as const;
 
 export interface MemberCardDto {
+  memberId?: string;
   dahiraName: string;
   dahiraCity: string;
   fullName: string;
@@ -10,6 +11,10 @@ export interface MemberCardDto {
   joinedAt: string;
   status: 'active';
   qrPayload: string;
+  hasPhoto?: boolean;
+  photoUpdatedAt?: string | null;
+  dahiraHasLogo?: boolean;
+  dahiraLogoUpdatedAt?: string | null;
 }
 
 export function getMemberCardErrorMessage(err: unknown, fallback: string): string {

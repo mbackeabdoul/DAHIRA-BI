@@ -25,6 +25,10 @@ export type ApiErrorCode =
   | 'ALREADY_CONFIRMED'
   | 'INVALID_CSV'
   | 'NO_VALID_ROWS'
+  | 'EVENT_CANCELLED'
+  | 'EVENT_ALREADY_CANCELLED'
+  | 'INVALID_IMAGE'
+  | 'IMAGE_TOO_LARGE'
   | 'RATE_LIMITED'
   | 'INTERNAL_ERROR';
 
@@ -36,6 +40,8 @@ export interface MemberItem {
   joinedAt: string;
   status: 'active' | 'disabled';
   accountType: 'dieuwrigne' | 'member';
+  hasPhoto?: boolean;
+  photoUpdatedAt?: string | null;
   roles: Array<{ id: string; name: string; isSystem: boolean }>;
 }
 
@@ -65,6 +71,8 @@ export interface AuthMeResponse {
     name: string;
     city: string;
     status: 'active' | 'suspended';
+    hasLogo?: boolean;
+    logoUpdatedAt?: string | null;
   };
   memberId: string | null;
   permissions: string[];

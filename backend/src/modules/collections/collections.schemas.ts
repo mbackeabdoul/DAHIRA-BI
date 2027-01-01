@@ -6,9 +6,20 @@ import type {
   CollectionStatus,
   ParticipantPaymentStatus,
 } from '../../domain/collections.js';
+import type { EventStatus, EventType } from '../../domain/events.js';
 import { assertValidFcfaAmount } from '../../domain/money.js';
 import type { CashEntryDto } from '../cash/cash.repository.js';
 import { parseOptionalOccurredAt } from '../cash/cash.service.js';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface CollectionLinkedEventDto {
+  id: string;
+  title: string;
+  type: EventType;
+  status: EventStatus;
+  startsAt: Date;
+}
 
 export interface CollectionSummaryDto {
   id: string;
@@ -26,6 +37,7 @@ export interface CollectionSummaryDto {
   progressPercent: number;
   paidParticipantsCount: number;
   activeParticipantsCount: number;
+  event: CollectionLinkedEventDto | null;
   closedAt: Date | null;
   createdAt: Date;
 }
@@ -73,6 +85,7 @@ export interface MemberCollectionItemDto {
   myPaidAmount: number;
   myRemainingAmount: number;
   myStatus: ParticipantPaymentStatus;
+  event: CollectionLinkedEventDto | null;
   payments: Array<{
     id: string;
     amount: number;
@@ -112,6 +125,14 @@ export function parseParticipantStatusFilter(raw?: string): ParticipantPaymentSt
     );
   }
   return raw;
+}
+
+export function parseOptionalEventId(raw: unknown): string | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string' || !UUID_REGEX.test(raw.trim())) {
+    throw new DomainError(400, 'VALIDATION_ERROR', 'Identifiant d’événement invalide.');
+  }
+  return raw.trim();
 }
 
 export function validateRecordCollectionPaymentInput(

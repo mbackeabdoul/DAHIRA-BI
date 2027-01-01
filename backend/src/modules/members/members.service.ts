@@ -10,12 +10,16 @@ import { generateTemporaryPassword } from '../../domain/password.js';
 import { isValidPhone, normalizePhone } from '../../domain/phone.js';
 import { hashPassword } from '../../infrastructure/security.js';
 import type { AuthenticatedContext } from '../auth/auth.repository.js';
+import type { ActivityLogRecorder } from '../activity-logs/activity-log.recorder.js';
 import type { MemberDto, MembersRepository } from './members.repository.js';
 
 export type { MemberDto };
 
 export class MembersService {
-  constructor(private readonly repo: MembersRepository) {}
+  constructor(
+    private readonly repo: MembersRepository,
+    private readonly activityLog?: ActivityLogRecorder,
+  ) {}
 
   async listMembers(
     actor: AuthenticatedContext,
@@ -77,6 +81,17 @@ export class MembersService {
       joinedAt: input.joinedAt ?? new Date(),
     });
 
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'members',
+      action: 'member.created',
+      summary: `Création du membre ${member.fullName} (${member.memberNumber})`,
+      targetType: 'member',
+      targetId: member.id,
+      metadata: { memberId: member.id, memberNumber: member.memberNumber },
+    });
+
     return { member, temporaryPassword };
   }
 
@@ -115,13 +130,26 @@ export class MembersService {
       }
     }
 
-    return this.repo.updateMember({
+    const updated = await this.repo.updateMember({
       memberId: target.id,
       accountId: target.accountId,
       fullName,
       phone,
       joinedAt: input.joinedAt,
     });
+
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'members',
+      action: 'member.updated',
+      summary: `Modification du membre ${updated.fullName} (${updated.memberNumber})`,
+      targetType: 'member',
+      targetId: updated.id,
+      metadata: { memberId: updated.id, memberNumber: updated.memberNumber },
+    });
+
+    return updated;
   }
 
   async updateMemberStatus(
@@ -138,11 +166,24 @@ export class MembersService {
 
     assertCanDisableMember(target.accountType, status);
 
-    return this.repo.updateMemberStatus({
+    const updated = await this.repo.updateMemberStatus({
       memberId: target.id,
       accountId: target.accountId,
       status,
     });
+
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'members',
+      action: 'member.status_changed',
+      summary: `Changement de statut du membre ${updated.fullName} : ${status}`,
+      targetType: 'member',
+      targetId: updated.id,
+      metadata: { memberId: updated.id, memberNumber: updated.memberNumber, status },
+    });
+
+    return updated;
   }
 
   async resetMemberPassword(
@@ -167,6 +208,17 @@ export class MembersService {
     const temporaryPassword = generateTemporaryPassword();
     const passwordHash = await hashPassword(temporaryPassword);
     await this.repo.resetMemberPasswordAndRevokeSessions(target.accountId, passwordHash);
+
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'members',
+      action: 'member.password_reset',
+      summary: `Réinitialisation du mot de passe d’un membre`,
+      targetType: 'member',
+      targetId: target.id,
+      metadata: { memberId: target.id },
+    });
 
     return { temporaryPassword };
   }

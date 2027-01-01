@@ -1,12 +1,17 @@
 import { DomainError } from './access-control.js';
 
 export interface MemberCardInput {
+  memberId?: string;
   dahiraName: string;
   dahiraCity: string;
   fullName: string;
   memberNumber: string;
   joinedAt: Date | string;
   status: 'active' | 'disabled';
+  hasPhoto?: boolean;
+  photoUpdatedAt?: Date | string | null;
+  dahiraHasLogo?: boolean;
+  dahiraLogoUpdatedAt?: Date | string | null;
 }
 
 export interface MemberCardQrData {
@@ -18,6 +23,7 @@ export interface MemberCardQrData {
 }
 
 export interface MemberCardDto {
+  memberId?: string;
   dahiraName: string;
   dahiraCity: string;
   fullName: string;
@@ -25,6 +31,10 @@ export interface MemberCardDto {
   joinedAt: string;
   status: 'active';
   qrPayload: string;
+  hasPhoto?: boolean;
+  photoUpdatedAt?: string | null;
+  dahiraHasLogo?: boolean;
+  dahiraLogoUpdatedAt?: string | null;
 }
 
 const ALLOWED_QR_KEYS = new Set<string>([
@@ -139,6 +149,16 @@ export function buildMemberCardQrPayload(data: {
   return payload;
 }
 
+function normalizeOptionalIsoTimestamp(
+  value: Date | string | null | undefined,
+): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (value instanceof Date) return value.toISOString();
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export function buildMemberCard(input: MemberCardInput): MemberCardDto {
   assertMemberCanReceiveCard(input.status);
   const dahiraName = input.dahiraName.trim();
@@ -153,7 +173,7 @@ export function buildMemberCard(input: MemberCardInput): MemberCardDto {
     joinedAt,
   });
 
-  return {
+  const card: MemberCardDto = {
     dahiraName,
     dahiraCity,
     fullName,
@@ -162,4 +182,24 @@ export function buildMemberCard(input: MemberCardInput): MemberCardDto {
     status: 'active',
     qrPayload,
   };
+
+  if (input.memberId !== undefined) {
+    card.memberId = input.memberId;
+  }
+  if (input.hasPhoto !== undefined) {
+    card.hasPhoto = input.hasPhoto;
+  }
+  const photoUpdatedAt = normalizeOptionalIsoTimestamp(input.photoUpdatedAt);
+  if (photoUpdatedAt !== undefined) {
+    card.photoUpdatedAt = photoUpdatedAt;
+  }
+  if (input.dahiraHasLogo !== undefined) {
+    card.dahiraHasLogo = input.dahiraHasLogo;
+  }
+  const dahiraLogoUpdatedAt = normalizeOptionalIsoTimestamp(input.dahiraLogoUpdatedAt);
+  if (dahiraLogoUpdatedAt !== undefined) {
+    card.dahiraLogoUpdatedAt = dahiraLogoUpdatedAt;
+  }
+
+  return card;
 }

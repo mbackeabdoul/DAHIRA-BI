@@ -2,16 +2,21 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Building2,
+  CalendarDays,
   Coins,
   FileBarChart2,
   FolderKanban,
   HeartHandshake,
   Landmark,
+  LayoutDashboard,
   LogOut,
+  Settings,
   Shield,
   User,
   Users,
 } from 'lucide-react';
+import { AlertsBellPopover } from '../features/dashboard/AlertsBellPopover';
+import { getDahiraLogoUrl } from '../features/members/memberPhotoApi';
 
 interface NavItem {
   to: string;
@@ -25,9 +30,12 @@ interface AppShellProps {
   subtitle?: string;
   userName: string;
   userBadge: string;
+  canAccessDashboard?: boolean;
   canManageMembers?: boolean;
   canManageFinances?: boolean;
   isDieuwrigne?: boolean;
+  dahiraHasLogo?: boolean;
+  dahiraLogoUpdatedAt?: string | null;
   onLogout: () => void;
   children: ReactNode;
 }
@@ -38,13 +46,17 @@ export function AppShell({
   subtitle,
   userName,
   userBadge,
+  canAccessDashboard = false,
   canManageMembers = false,
   canManageFinances = false,
   isDieuwrigne = false,
+  dahiraHasLogo = false,
+  dahiraLogoUpdatedAt = null,
   onLogout,
   children,
 }: AppShellProps) {
   const location = useLocation();
+  const customLogoAlt = subtitle ? `Logo ${subtitle.split(' — ')[0]}` : 'Logo de la dahira';
 
   const navItems: NavItem[] =
     mode === 'super_admin'
@@ -53,6 +65,9 @@ export function AppShell({
           { to: '/super-admin/profile', label: 'Mon profil', icon: User },
         ]
       : [
+          ...(canAccessDashboard
+            ? [{ to: '/dashboard', label: 'Tableau de bord', icon: LayoutDashboard }]
+            : []),
           ...(canManageMembers ? [{ to: '/members', label: 'Membres', icon: Users }] : []),
           ...(canManageFinances
             ? [
@@ -63,7 +78,13 @@ export function AppShell({
                 { to: '/reports', label: 'Rapports', icon: FileBarChart2 },
               ]
             : []),
-          ...(isDieuwrigne ? [{ to: '/roles', label: 'Rôles', icon: Shield }] : []),
+          { to: '/events', label: 'Événements', icon: CalendarDays },
+          ...(isDieuwrigne
+            ? [
+                { to: '/roles', label: 'Rôles', icon: Shield },
+                { to: '/settings', label: 'Paramètres', icon: Settings },
+              ]
+            : []),
           { to: '/my-space', label: 'Mon espace', icon: User },
         ];
 
@@ -72,11 +93,19 @@ export function AppShell({
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 md:h-screen md:flex-col bg-[#14532D] text-white shrink-0 islamic-pattern overflow-y-auto print:hidden">
         <div className="px-5 py-5 border-b border-white/10 flex items-center gap-3">
-          <img
-            src="/logo-dahira-bi.png"
-            alt="Dahira-Bi"
-            className="w-10 h-10 rounded-lg bg-[#FAF8F3] p-0.5 object-contain"
-          />
+          {mode === 'dahira' && dahiraHasLogo ? (
+            <img
+              src={getDahiraLogoUrl(dahiraLogoUpdatedAt)}
+              alt={customLogoAlt}
+              className="w-10 h-10 rounded-lg bg-[#FAF8F3] p-0.5 object-contain shrink-0"
+            />
+          ) : (
+            <img
+              src="/logo-dahira-bi.png"
+              alt="Dahira-Bi"
+              className="w-10 h-10 rounded-lg bg-[#FAF8F3] p-0.5 object-contain shrink-0"
+            />
+          )}
           <div className="min-w-0">
             <p className="font-display font-bold text-lg leading-tight">
               <span>Dahira</span>
@@ -132,6 +161,11 @@ export function AppShell({
             )}
           </div>
           <div className="flex items-center gap-3 shrink-0">
+            {mode === 'dahira' && canAccessDashboard && (
+              <div className="print:hidden">
+                <AlertsBellPopover enabled />
+              </div>
+            )}
             <div className="text-right hidden sm:block">
               <p className="text-sm font-semibold leading-tight">{userName}</p>
               <p className="text-xs text-white/80 md:text-[#404A3B]">{userBadge}</p>

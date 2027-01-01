@@ -22,9 +22,12 @@ describe.skipIf(!testDbUrl)(
 
     async function resetDatabase() {
       await prisma.$transaction([
+        prisma.activityLog.deleteMany(),
+        prisma.eventParticipant.deleteMany(),
         prisma.collectionPayment.deleteMany(),
         prisma.collectionParticipant.deleteMany(),
         prisma.collection.deleteMany(),
+        prisma.event.deleteMany(),
         prisma.diayanteDonation.deleteMany(),
         prisma.diayanteCampaign.deleteMany(),
         prisma.sassPaymentAllocation.deleteMany(),

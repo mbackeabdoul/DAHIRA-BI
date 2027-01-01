@@ -91,5 +91,19 @@ export function createCollectionsRouter(
     }
   });
 
+  router.patch('/:collectionId/event', async (req, res, next) => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const collection = await writeService.updateCollectionEvent(
+        req.auth!,
+        String(req.params.collectionId),
+        body,
+      );
+      res.status(200).json({ collection });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   return router;
 }

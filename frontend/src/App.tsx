@@ -9,12 +9,15 @@ import { MandatoryPasswordChangePage } from './features/auth/pages/MandatoryPass
 import { SuspendedDahiraPage } from './features/auth/pages/SuspendedDahiraPage';
 import { CashPage } from './features/cash/pages/CashPage';
 import { CollectionsPage } from './features/collections/CollectionsPage';
+import { DashboardPage } from './features/dashboard/DashboardPage';
 import { DiayantePage } from './features/diayante/DiayantePage';
+import { EventsPage } from './features/events/EventsPage';
 import { MembersPage } from './features/members/pages/MembersPage';
 import { MySpacePage } from './features/members/pages/MySpacePage';
 import { MonthlyReportPage } from './features/reports/MonthlyReportPage';
 import { RolesPage } from './features/roles/pages/RolesPage';
 import { SassPage } from './features/sass/pages/SassPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { SuperAdminLoginPage } from './features/super-admin/pages/SuperAdminLoginPage';
 import {
   SuperAdminDahirasPage,
@@ -119,14 +122,12 @@ function AppRoutes() {
     const isDieuwrigne = account.accountType === 'dieuwrigne';
     const canManageMembers = permissions.includes('members:manage');
     const canManageFinances = permissions.includes('finances:manage');
-    const defaultRoute = canManageMembers
-      ? '/members'
-      : canManageFinances
-        ? '/sass'
-        : '/my-space';
+    const canManageEvents = permissions.includes('events:manage');
+    const canAccessDashboard = isDieuwrigne || permissions.length > 0;
+    const defaultRoute = canAccessDashboard ? '/dashboard' : '/my-space';
     const badge = isDieuwrigne
       ? 'Dieuwrigne'
-      : canManageMembers || canManageFinances
+      : permissions.length > 0
         ? 'Délégué'
         : 'Membre';
 
@@ -137,9 +138,12 @@ function AppRoutes() {
         subtitle={`${dahira.name} — ${dahira.city}`}
         userName={account.fullName}
         userBadge={badge}
+        canAccessDashboard={canAccessDashboard}
         canManageMembers={canManageMembers}
         canManageFinances={canManageFinances}
         isDieuwrigne={isDieuwrigne}
+        dahiraHasLogo={Boolean(dahira.hasLogo)}
+        dahiraLogoUpdatedAt={dahira.logoUpdatedAt ?? null}
         onLogout={() => void logout('dahira')}
       >
         {element}
@@ -148,6 +152,9 @@ function AppRoutes() {
 
     return (
       <Routes>
+        {canAccessDashboard && (
+          <Route path="/dashboard" element={wrapDahira('Tableau de bord', <DashboardPage />)} />
+        )}
         {canManageMembers && (
           <Route
             path="/members"
@@ -172,8 +179,18 @@ function AppRoutes() {
             element={wrapDahira('Rapports financiers mensuels', <MonthlyReportPage />)}
           />
         )}
+        <Route
+          path="/events"
+          element={wrapDahira('Événements', <EventsPage canManageEvents={canManageEvents} />)}
+        />
         {isDieuwrigne && (
           <Route path="/roles" element={wrapDahira('Rôles de la dahira', <RolesPage />)} />
+        )}
+        {isDieuwrigne && (
+          <Route
+            path="/settings"
+            element={wrapDahira('Paramètres de la dahira', <SettingsPage onSessionChanged={refreshSession} />)}
+          />
         )}
         <Route path="/my-space" element={wrapDahira('Mon espace', <MySpacePage />)} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />

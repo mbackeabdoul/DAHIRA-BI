@@ -218,9 +218,10 @@ export class PrismaAuthRepository implements AuthRepository {
     const account = await this.prisma.account.findUnique({
       where: { phone },
       include: {
-        dahira: true,
+        dahira: { select: { id: true, name: true, city: true, status: true } },
         member: {
-          include: {
+          select: {
+            status: true,
             roleAssignments: {
               include: { role: { include: { permissions: true } } },
             },
@@ -263,9 +264,13 @@ export class PrismaAuthRepository implements AuthRepository {
       include: {
         account: {
           include: {
-            dahira: true,
+            dahira: {
+              select: { id: true, name: true, city: true, status: true, logoUpdatedAt: true },
+            },
             member: {
-              include: {
+              select: {
+                id: true,
+                status: true,
                 roleAssignments: {
                   include: { role: { include: { permissions: true } } },
                 },
@@ -292,6 +297,7 @@ export class PrismaAuthRepository implements AuthRepository {
         dahiraName: session.account.dahira?.name ?? null,
         dahiraCity: session.account.dahira?.city ?? null,
         dahiraStatus: session.account.dahira?.status ?? null,
+        dahiraLogoUpdatedAt: session.account.dahira?.logoUpdatedAt ?? null,
         memberId: session.account.member?.id ?? null,
         memberStatus: session.account.member?.status ?? null,
         rolePermissionLists: (session.account.member?.roleAssignments ?? []).map((ra) =>

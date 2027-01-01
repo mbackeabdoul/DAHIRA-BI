@@ -1,10 +1,12 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FolderPlus, X } from 'lucide-react';
+import { formatDateFr } from '../../lib/format';
 import {
   FINANCE_ACTIVE_MEMBERS_QUERY_KEY,
   fetchActiveFinanceMembers,
 } from '../cash/financeMembersApi';
+import { EVENTS_QUERY_KEY, eventsApi } from '../events/eventsApi';
 import { CollectionMemberPicker } from './CollectionMemberPicker';
 import {
   COLLECTIONS_QUERY_KEY,
@@ -31,6 +33,7 @@ export function CreateCollectionModal({ onClose, onCreated }: CreateCollectionMo
   const [isMandatory, setIsMandatory] = useState(false);
   const [scope, setScope] = useState<CollectionScope>('all_active');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [eventId, setEventId] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
   const membersQuery = useQuery({
@@ -39,11 +42,18 @@ export function CreateCollectionModal({ onClose, onCreated }: CreateCollectionMo
     enabled: scope === 'selected',
   });
 
+  const eventsQuery = useQuery({
+    queryKey: [...EVENTS_QUERY_KEY, 'scheduled-picker'],
+    queryFn: ({ signal }) => eventsApi.list({ status: 'scheduled' }, signal),
+    retry: false,
+  });
+
   const createMutation = useMutation({
     mutationFn: (payload: Parameters<typeof collectionsApi.create>[0]) =>
       collectionsApi.create(payload),
     onSuccess: (created) => {
       void qc.invalidateQueries({ queryKey: COLLECTIONS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: EVENTS_QUERY_KEY });
       onCreated?.(created);
       onClose();
     },
@@ -97,6 +107,7 @@ export function CreateCollectionModal({ onClose, onCreated }: CreateCollectionMo
       isMandatory,
       scope,
       participantMemberIds: scope === 'selected' ? selectedIds : undefined,
+      eventId: eventId || undefined,
     });
   }
 
@@ -174,32 +185,13 @@ export function CreateCollectionModal({ onClose, onCreated }: CreateCollectionMo
               <label htmlFor={`${baseId}-per-member`} className="block text-sm font-semibold text-[#181D16] mb-1">
                 Montant par participant (FCFA)
               </label>
-              <input
-                id={`${baseId}-per-member`}
-                type="number"
-                min={1}
-                step={1}
-                value={amountPerMember}
-                onChange={(e) => setAmountPerMember(e.target.value)}
-                placeholder="ex. 5000"
-                className="w-full h-11 px-3.5 rounded-xl border border-[#D1CEC5] text-sm focus:outline-none focus:border-[#14532D]"
-              />
+              <input id={`${baseId}-per-member`} type="number" min={1} step={1} value={amountPerMember} onChange={(e) => setAmountPerMember(e.target.value)} placeholder="ex. 5000" className="w-full h-11 px-3.5 rounded-xl border border-[#D1CEC5] text-sm focus:outline-none focus:border-[#14532D]" />
             </div>
-
             <div>
               <label htmlFor={`${baseId}-target`} className="block text-sm font-semibold text-[#181D16] mb-1">
                 Objectif global (FCFA)
               </label>
-              <input
-                id={`${baseId}-target`}
-                type="number"
-                min={1}
-                step={1}
-                value={targetAmount}
-                onChange={(e) => setTargetAmount(e.target.value)}
-                placeholder="ex. 50000"
-                className="w-full h-11 px-3.5 rounded-xl border border-[#D1CEC5] text-sm focus:outline-none focus:border-[#14532D]"
-              />
+              <input id={`${baseId}-target`} type="number" min={1} step={1} value={targetAmount} onChange={(e) => setTargetAmount(e.target.value)} placeholder="ex. 50000" className="w-full h-11 px-3.5 rounded-xl border border-[#D1CEC5] text-sm focus:outline-none focus:border-[#14532D]" />
             </div>
           </div>
 
@@ -208,39 +200,47 @@ export function CreateCollectionModal({ onClose, onCreated }: CreateCollectionMo
               <label htmlFor={`${baseId}-due`} className="block text-sm font-semibold text-[#181D16] mb-1">
                 Date limite (facultative)
               </label>
-              <input
-                id={`${baseId}-due`}
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl border border-[#D1CEC5] text-sm focus:outline-none focus:border-[#14532D]"
-              />
+              <input id={`${baseId}-due`} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="w-full h-11 px-3.5 rounded-xl border border-[#D1CEC5] text-sm focus:outline-none focus:border-[#14532D]" />
             </div>
-
             <label className="flex items-center gap-2.5 h-11 px-3.5 rounded-xl border border-[#E5E2D9] bg-[#FAF8F3] text-sm text-[#181D16] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isMandatory}
-                onChange={(e) => setIsMandatory(e.target.checked)}
-                className="w-4 h-4 accent-[#14532D]"
-              />
+              <input type="checkbox" checked={isMandatory} onChange={(e) => setIsMandatory(e.target.checked)} className="w-4 h-4 accent-[#14532D]" />
               <span className="font-medium">Collecte obligatoire</span>
             </label>
           </div>
 
-          <div>
-            <label htmlFor={`${baseId}-scope`} className="block text-sm font-semibold text-[#181D16] mb-1">
-              Portée des participants
-            </label>
-            <select
-              id={`${baseId}-scope`}
-              value={scope}
-              onChange={(e) => setScope(e.target.value as CollectionScope)}
-              className="w-full h-11 px-3.5 rounded-xl border border-[#D1CEC5] bg-white text-sm focus:outline-none focus:border-[#14532D]"
-            >
-              <option value="all_active">Tous les membres actifs</option>
-              <option value="selected">Sélection de membres actifs</option>
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor={`${baseId}-scope`} className="block text-sm font-semibold text-[#181D16] mb-1">
+                Portée des participants
+              </label>
+              <select
+                id={`${baseId}-scope`}
+                value={scope}
+                onChange={(e) => setScope(e.target.value as CollectionScope)}
+                className="w-full h-11 px-3.5 rounded-xl border border-[#D1CEC5] bg-white text-sm focus:outline-none focus:border-[#14532D]"
+              >
+                <option value="all_active">Tous les membres actifs</option>
+                <option value="selected">Sélection de membres actifs</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor={`${baseId}-event`} className="block text-sm font-semibold text-[#181D16] mb-1">
+                Événement lié (facultatif)
+              </label>
+              <select
+                id={`${baseId}-event`}
+                value={eventId}
+                onChange={(e) => setEventId(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-[#D1CEC5] bg-white text-sm focus:outline-none focus:border-[#14532D]"
+              >
+                <option value="">Aucun événement lié</option>
+                {(eventsQuery.data ?? []).map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.title} ({formatDateFr(ev.startsAt)})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {scope === 'selected' && (
@@ -250,10 +250,7 @@ export function CreateCollectionModal({ onClose, onCreated }: CreateCollectionMo
               isLoading={membersQuery.isLoading}
               errorMessage={
                 membersQuery.error
-                  ? getCollectionApiErrorMessage(
-                      membersQuery.error,
-                      'Impossible de charger la liste des membres actifs.',
-                    )
+                  ? getCollectionApiErrorMessage(membersQuery.error, 'Impossible de charger la liste des membres actifs.')
                   : null
               }
               onToggleMember={toggleMember}
@@ -261,19 +258,10 @@ export function CreateCollectionModal({ onClose, onCreated }: CreateCollectionMo
           )}
 
           <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={createMutation.isPending}
-              className="px-4 py-2.5 rounded-xl border border-[#E5E2D9] text-sm font-semibold text-[#181D16] hover:bg-[#FAF8F3] cursor-pointer"
-            >
+            <button type="button" onClick={onClose} disabled={createMutation.isPending} className="px-4 py-2.5 rounded-xl border border-[#E5E2D9] text-sm font-semibold text-[#181D16] hover:bg-[#FAF8F3] cursor-pointer">
               Annuler
             </button>
-            <button
-              type="submit"
-              disabled={createMutation.isPending}
-              className="px-5 py-2.5 rounded-xl bg-[#14532D] text-white text-sm font-semibold hover:bg-[#0F3E21] disabled:opacity-60 cursor-pointer"
-            >
+            <button type="submit" disabled={createMutation.isPending} className="px-5 py-2.5 rounded-xl bg-[#14532D] text-white text-sm font-semibold hover:bg-[#0F3E21] disabled:opacity-60 cursor-pointer">
               {createMutation.isPending ? 'Création…' : 'Créer la collecte'}
             </button>
           </div>

@@ -5,6 +5,7 @@ import {
   type CollectionPaymentStatus,
   type CollectionStatus,
 } from '../../domain/collections.js';
+import type { EventStatus, EventType } from '../../domain/events.js';
 import type { AuthenticatedContext } from '../auth/auth.repository.js';
 import type {
   CollectionFullRecord,
@@ -74,6 +75,7 @@ export function buildCollectionComputed(
     progressPercent: progress.progressPercent,
     paidParticipantsCount: progress.paidParticipantsCount,
     activeParticipantsCount: progress.activeParticipantsCount,
+    event: collection.event,
     closedAt: collection.closedAt,
     createdAt: collection.createdAt,
   };
@@ -166,6 +168,15 @@ export class CollectionsReadService {
         myPaidAmount,
         myRemainingAmount,
         myStatus,
+        event: row.event
+          ? {
+              id: row.event.id,
+              title: row.event.title,
+              type: row.event.type as EventType,
+              status: row.event.status as EventStatus,
+              startsAt: row.event.startsAt,
+            }
+          : null,
         payments: row.payments.map((p) => ({
           id: p.id,
           amount: p.amount,

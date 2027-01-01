@@ -4,7 +4,8 @@ import type {
   CollectionScope,
   CollectionStatus,
 } from '../../domain/collections.js';
-import type { CollectionPaymentDto } from './collections.schemas.js';
+import type { EventStatus, EventType } from '../../domain/events.js';
+import type { CollectionLinkedEventDto, CollectionPaymentDto } from './collections.schemas.js';
 
 export interface MemberBasicRecord {
   id: string;
@@ -23,13 +24,23 @@ export interface CollectionFullRecord {
   isMandatory: boolean;
   scope: CollectionScope;
   status: CollectionStatus;
+  event: CollectionLinkedEventDto | null;
   closedAt: Date | null;
   createdAt: Date;
   participants: MemberBasicRecord[];
   payments: CollectionPaymentDto[];
 }
 
+export const COLLECTION_EVENT_SELECT = {
+  id: true,
+  title: true,
+  type: true,
+  status: true,
+  startsAt: true,
+} as const;
+
 export const COLLECTION_INCLUDE = {
+  event: { select: COLLECTION_EVENT_SELECT },
   participants: {
     include: {
       member: {
@@ -107,6 +118,15 @@ export function mapCollectionRow(row: CollectionRow): CollectionFullRecord {
     isMandatory: row.isMandatory,
     scope: row.scope as CollectionScope,
     status: row.status as CollectionStatus,
+    event: row.event
+      ? {
+          id: row.event.id,
+          title: row.event.title,
+          type: row.event.type as EventType,
+          status: row.event.status as EventStatus,
+          startsAt: row.event.startsAt,
+        }
+      : null,
     closedAt: row.closedAt,
     createdAt: row.createdAt,
     participants: [...byId.values()],

@@ -1,5 +1,6 @@
 import { ApiError, httpClient } from '../../api/httpClient';
 import type { CashEntryDto } from '../../api/types';
+import type { EventStatus, EventType } from '../events/eventsApi';
 
 export const COLLECTIONS_QUERY_KEY = ['collections'] as const;
 
@@ -7,6 +8,14 @@ export type CollectionScope = 'all_active' | 'selected';
 export type CollectionStatus = 'open' | 'closed';
 export type CollectionPaymentStatus = 'active' | 'cancelled';
 export type ParticipantPaymentStatus = 'paid' | 'partial' | 'unpaid';
+
+export interface CollectionLinkedEventDto {
+  id: string;
+  title: string;
+  type: EventType;
+  status: EventStatus;
+  startsAt: string;
+}
 
 export interface CollectionSummaryDto {
   id: string;
@@ -24,6 +33,7 @@ export interface CollectionSummaryDto {
   progressPercent: number;
   paidParticipantsCount: number;
   activeParticipantsCount: number;
+  event?: CollectionLinkedEventDto | null;
   closedAt: string | null;
   createdAt: string;
 }
@@ -79,6 +89,7 @@ export interface MemberCollectionItemDto {
   myPaidAmount: number;
   myRemainingAmount: number;
   myStatus: ParticipantPaymentStatus;
+  event?: CollectionLinkedEventDto | null;
   payments: Array<{
     id: string;
     amount: number;
@@ -99,6 +110,7 @@ export interface CreateCollectionPayload {
   isMandatory?: boolean;
   scope: CollectionScope;
   participantMemberIds?: string[];
+  eventId?: string | null;
 }
 
 export interface RecordCollectionPaymentPayload {
@@ -168,6 +180,14 @@ export const collectionsApi = {
   async close(collectionId: string): Promise<CollectionSummaryDto> {
     const { data } = await httpClient.post<{ collection: CollectionSummaryDto }>(
       `/collections/${collectionId}/close`,
+    );
+    return data.collection;
+  },
+
+  async linkEvent(collectionId: string, eventId: string | null): Promise<CollectionSummaryDto> {
+    const { data } = await httpClient.patch<{ collection: CollectionSummaryDto }>(
+      `/collections/${collectionId}/event`,
+      { eventId },
     );
     return data.collection;
   },

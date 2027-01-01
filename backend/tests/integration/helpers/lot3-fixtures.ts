@@ -60,9 +60,12 @@ export function createLot3TestContext() {
 
 export async function resetLot3Database(prisma: PrismaClient): Promise<void> {
   await prisma.$transaction([
+    prisma.activityLog.deleteMany(),
+    prisma.eventParticipant.deleteMany(),
     prisma.collectionPayment.deleteMany(),
     prisma.collectionParticipant.deleteMany(),
     prisma.collection.deleteMany(),
+    prisma.event.deleteMany(),
     prisma.diayanteDonation.deleteMany(),
     prisma.diayanteCampaign.deleteMany(),
     prisma.sassPaymentAllocation.deleteMany(),

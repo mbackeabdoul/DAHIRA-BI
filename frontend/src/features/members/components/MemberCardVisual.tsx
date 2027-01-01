@@ -1,6 +1,7 @@
 import { CalendarDays, Hash, MapPin, ShieldCheck } from 'lucide-react';
 import { formatDateFr } from '../../../lib/format';
 import type { MemberCardDto } from '../memberCardApi';
+import { getDahiraLogoUrl, getMemberPhotoUrl } from '../memberPhotoApi';
 import { QrCodeSvg } from './QrCodeSvg';
 
 interface MemberCardVisualProps {
@@ -57,12 +58,20 @@ export function MemberCardVisual({ card }: MemberCardVisualProps) {
 
         <div className="relative flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="shrink-0 w-11 h-11 rounded-xl bg-[#FAF8F3] p-1 ring-2 ring-[#C9A227]/80 shadow-xs flex items-center justify-center">
-              <img
-                src="/logo-dahira-bi.png"
-                alt="Dahira-Bi"
-                className="w-full h-full object-contain"
-              />
+            <div className="shrink-0 w-11 h-11 rounded-xl bg-[#FAF8F3] p-1 ring-2 ring-[#C9A227]/80 shadow-xs flex items-center justify-center overflow-hidden">
+              {card.dahiraHasLogo ? (
+                <img
+                  src={getDahiraLogoUrl(card.dahiraLogoUpdatedAt)}
+                  alt={`Logo ${card.dahiraName}`}
+                  className="w-full h-full object-contain rounded-lg"
+                />
+              ) : (
+                <img
+                  src="/logo-dahira-bi.png"
+                  alt="Dahira-Bi"
+                  className="w-full h-full object-contain"
+                />
+              )}
             </div>
             <div className="min-w-0">
               <p className="text-[10px] uppercase tracking-[0.2em] text-[#E6C766] font-bold">
@@ -92,12 +101,20 @@ export function MemberCardVisual({ card }: MemberCardVisualProps) {
       <div className="relative bg-gradient-to-br from-[#FAF8F3] via-white to-[#F3EDE0] px-5 py-4 flex flex-col sm:flex-row print:flex-row items-center sm:items-stretch print:items-stretch justify-between gap-4">
         <div className="flex-1 min-w-0 flex flex-col justify-between gap-3.5 w-full">
           <div className="flex items-center gap-3">
-            <div
-              aria-hidden="true"
-              className="shrink-0 w-11 h-11 rounded-full bg-[#14532D] text-[#FAF8F3] ring-2 ring-[#C9A227]/70 flex items-center justify-center font-display text-sm font-extrabold tracking-wide shadow-xs"
-            >
-              {initials}
-            </div>
+            {card.hasPhoto && card.memberId ? (
+              <img
+                src={getMemberPhotoUrl(card.memberId, card.photoUpdatedAt)}
+                alt={`Photo de ${card.fullName}`}
+                className="shrink-0 w-11 h-11 rounded-full object-cover ring-2 ring-[#C9A227]/70 shadow-xs"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="shrink-0 w-11 h-11 rounded-full bg-[#14532D] text-[#FAF8F3] ring-2 ring-[#C9A227]/70 flex items-center justify-center font-display text-sm font-extrabold tracking-wide shadow-xs"
+              >
+                {initials}
+              </div>
+            )}
             <div className="min-w-0 text-left">
               <p className="text-[10px] uppercase tracking-[0.14em] text-[#707A6A] font-semibold">
                 Titulaire
