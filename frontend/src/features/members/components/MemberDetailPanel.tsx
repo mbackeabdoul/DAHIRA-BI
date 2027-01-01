@@ -1,4 +1,4 @@
-import { KeyRound, UserCheck, UserMinus, X } from 'lucide-react';
+import { CreditCard, KeyRound, UserCheck, UserMinus, X } from 'lucide-react';
 import type { MemberItem, RoleItem } from '../../../api/types';
 
 interface MemberDetailPanelProps {
@@ -6,6 +6,7 @@ interface MemberDetailPanelProps {
   roles: RoleItem[];
   isDieuwrigne: boolean;
   onEdit: (member: MemberItem) => void;
+  onOpenCard?: (member: MemberItem) => void;
   onRequestResetPassword: (member: MemberItem) => void;
   onRequestStatusChange: (member: MemberItem, targetStatus: 'active' | 'disabled') => void;
   onAssignRole: (memberId: string, roleId: string) => void;
@@ -17,6 +18,7 @@ export function MemberDetailPanel({
   roles,
   isDieuwrigne,
   onEdit,
+  onOpenCard,
   onRequestResetPassword,
   onRequestStatusChange,
   onAssignRole,
@@ -125,6 +127,17 @@ export function MemberDetailPanel({
       </div>
 
       <div className="space-y-2.5 pt-2 border-t border-[#E5E2D9]">
+        {onOpenCard && member.status === 'active' && (
+          <button
+            type="button"
+            onClick={() => onOpenCard(member)}
+            className="w-full py-2.5 px-4 rounded-xl border border-[#C9A227] bg-[#FAF8F3] text-[#14532D] text-sm font-semibold hover:bg-[#C9A227]/15 inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <CreditCard className="w-4 h-4" />
+            <span>Afficher la carte de membre</span>
+          </button>
+        )}
+
         {(isDieuwrigne || member.accountType !== 'dieuwrigne') && (
           <button
             type="button"

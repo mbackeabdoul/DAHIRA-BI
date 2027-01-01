@@ -17,6 +17,12 @@ export type ApiErrorCode =
   | 'MONTH_ALREADY_PAID'
   | 'MEMBER_DISABLED'
   | 'SASS_NOT_CONFIGURED'
+  | 'COLLECTION_CLOSED'
+  | 'COLLECTION_ALREADY_CLOSED'
+  | 'MEMBER_NOT_IN_COLLECTION'
+  | 'CAMPAIGN_CLOSED'
+  | 'CAMPAIGN_ALREADY_CLOSED'
+  | 'ALREADY_CONFIRMED'
   | 'INVALID_CSV'
   | 'NO_VALID_ROWS'
   | 'RATE_LIMITED'
@@ -219,7 +225,13 @@ export interface SassMemberHistoryResponse {
 // ── Lot 2 : Caisse immuable ───────────────────────────────────────────
 
 export type CashEntryDirection = 'in' | 'out';
-export type CashEntryType = 'sass_monthly' | 'manual_in' | 'expense' | 'reversal';
+export type CashEntryType =
+  | 'sass_monthly'
+  | 'collection'
+  | 'diayante'
+  | 'manual_in'
+  | 'expense'
+  | 'reversal';
 
 export const EXPENSE_CATEGORIES = [
   'utilities',
@@ -261,6 +273,8 @@ export interface CashEntryDto {
   reversedByEntryId: string | null;
   cancellationReason: string | null;
   sassPaymentId: string | null;
+  collectionPaymentId?: string | null;
+  diayanteDonationId?: string | null;
   createdAt: string;
 }
 
@@ -273,6 +287,8 @@ export interface CashSummaryDto {
 
 export interface ActiveCashTotals {
   sassMonthlyIn: number;
+  collectionIn?: number;
+  diayanteIn?: number;
   manualIn: number;
   totalIn: number;
   expensesOut: number;
@@ -294,6 +310,8 @@ export interface CancelCashEntryResponse {
   reversalEntry: CashEntryDto;
   cancelledEntryId: string;
   cancelledSassPaymentId: string | null;
+  cancelledCollectionPaymentId?: string | null;
+  cancelledDiayanteDonationId?: string | null;
   balance: number;
 }
 

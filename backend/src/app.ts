@@ -7,9 +7,19 @@ import type { AppConfig } from './infrastructure/config.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { PrismaAuthRepository } from './modules/auth/prisma-auth.repository.js';
+import { PrismaCashReportRepository } from './modules/cash/cash-report.repository.js';
+import { CashReportService } from './modules/cash/cash-report.service.js';
 import { createCashRouter } from './modules/cash/cash.routes.js';
 import { CashService } from './modules/cash/cash.service.js';
 import { PrismaCashRepository } from './modules/cash/prisma-cash.repository.js';
+import { CollectionsReadService } from './modules/collections/collections.read.service.js';
+import { CollectionsRepository } from './modules/collections/collections.repository.js';
+import { createCollectionsRouter } from './modules/collections/collections.router.js';
+import { CollectionsWriteService } from './modules/collections/collections.write.service.js';
+import { DiayanteRepository } from './modules/diayante/diayante.repository.js';
+import { createDiayanteRouter } from './modules/diayante/diayante.router.js';
+import { DiayanteService } from './modules/diayante/diayante.service.js';
+import { MemberCardService } from './modules/members/member-card.service.js';
 import { MembersImportService } from './modules/members/members-import.service.js';
 import { createMembersRouter } from './modules/members/members.routes.js';
 import { MembersService } from './modules/members/members.service.js';
@@ -45,9 +55,15 @@ export function createApp(prisma: PrismaClient, config: AppConfig): Express {
   const membersRepo = new PrismaMembersRepository(prisma);
   const membersService = new MembersService(membersRepo);
   const membersImportService = new MembersImportService(membersRepo);
+  const memberCardService = new MemberCardService(membersRepo);
   const rolesService = new RolesService(new PrismaRolesRepository(prisma));
   const sassService = new SassService(new PrismaSassRepository(prisma));
   const cashService = new CashService(new PrismaCashRepository(prisma));
+  const cashReportService = new CashReportService(new PrismaCashReportRepository(prisma));
+  const collectionsRepo = new CollectionsRepository(prisma);
+  const collectionsReadService = new CollectionsReadService(collectionsRepo);
+  const collectionsWriteService = new CollectionsWriteService(collectionsRepo);
+  const diayanteService = new DiayanteService(new DiayanteRepository(prisma));
   const superAdminService = new SuperAdminService(
     new PrismaSuperAdminRepository(prisma),
     authService,
@@ -61,11 +77,16 @@ export function createApp(prisma: PrismaClient, config: AppConfig): Express {
   app.use('/api/v1/auth', createAuthRouter(authService, config));
   app.use(
     '/api/v1/members',
-    createMembersRouter(authService, membersService, membersImportService),
+    createMembersRouter(authService, membersService, membersImportService, memberCardService),
   );
   app.use('/api/v1/roles', createRolesRouter(authService, rolesService));
   app.use('/api/v1/sass', createSassRouter(authService, sassService));
-  app.use('/api/v1/cash', createCashRouter(authService, cashService));
+  app.use('/api/v1/cash', createCashRouter(authService, cashService, cashReportService));
+  app.use(
+    '/api/v1/collections',
+    createCollectionsRouter(authService, collectionsReadService, collectionsWriteService),
+  );
+  app.use('/api/v1/diayante', createDiayanteRouter(authService, diayanteService));
   app.use('/api/v1/super-admin', createSuperAdminRouter(authService, superAdminService, config));
 
   app.use(errorHandler);

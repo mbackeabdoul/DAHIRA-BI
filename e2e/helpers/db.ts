@@ -68,6 +68,11 @@ function getPrisma() {
 export async function resetTestDatabase(): Promise<void> {
   const prisma = getPrisma();
   await prisma.$transaction([
+    prisma.collectionPayment.deleteMany(),
+    prisma.collectionParticipant.deleteMany(),
+    prisma.diayanteDonation.deleteMany(),
+    prisma.diayanteCampaign.deleteMany(),
+    prisma.collection.deleteMany(),
     prisma.sassPaymentAllocation.deleteMany(),
     prisma.sassPayment.deleteMany(),
     prisma.sassExemption.deleteMany(),

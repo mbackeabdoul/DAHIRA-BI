@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { DomainError } from '../../domain/access-control.js';
 import { createRequireAuth, requireDahiraAccess } from '../../presentation/middleware.js';
 import type { AuthService } from '../auth/auth.service.js';
+import type { MemberCardService } from './member-card.service.js';
 import type { MembersImportService } from './members-import.service.js';
 import type { MembersService } from './members.service.js';
 
@@ -36,11 +37,16 @@ export function createMembersRouter(
   authService: AuthService,
   membersService: MembersService,
   membersImportService?: MembersImportService,
+  memberCardService?: MemberCardService,
 ): Router {
   const router = Router();
   const requireAuth = createRequireAuth(authService);
   const parseCsvText = express.text({ type: ['text/csv', 'text/plain'], limit: '256kb' });
 
+  router.use(['/me/card', '/:memberId/card'], (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   router.use(requireAuth, requireDahiraAccess());
 
   router.get('/', async (req, res, next) => {
@@ -120,6 +126,32 @@ export function createMembersRouter(
       next(err);
     }
   });
+
+  // Declared strictly BEFORE /:memberId
+  if (memberCardService) {
+    router.get('/me/card', async (req, res, next) => {
+      try {
+        res.setHeader('Cache-Control', 'no-store');
+        const card = await memberCardService.getOwnCard(req.auth!);
+        res.status(200).json({ card });
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    router.get('/:memberId/card', async (req, res, next) => {
+      try {
+        res.setHeader('Cache-Control', 'no-store');
+        const card = await memberCardService.getMemberCard(
+          req.auth!,
+          String(req.params.memberId),
+        );
+        res.status(200).json({ card });
+      } catch (err) {
+        next(err);
+      }
+    });
+  }
 
   router.get('/:memberId', async (req, res, next) => {
     try {

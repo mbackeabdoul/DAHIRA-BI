@@ -1,5 +1,5 @@
 import { assertHasPermission, DomainError } from '../../domain/access-control.js';
-import { isExpenseCategory, type CashEntryType } from '../../domain/cash.js';
+import { isCashEntryType, isExpenseCategory, type CashEntryType } from '../../domain/cash.js';
 import { assertValidFcfaAmount } from '../../domain/money.js';
 import {
   addMonths,
@@ -13,13 +13,6 @@ import type {
   CashRepository,
   ListCashEntriesResult,
 } from './cash.repository.js';
-
-const VALID_CASH_ENTRY_TYPES = new Set<CashEntryType>([
-  'sass_monthly',
-  'manual_in',
-  'expense',
-  'reversal',
-]);
 
 function parseStrictDateOnly(raw: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
@@ -112,10 +105,10 @@ export class CashService {
 
     let type: CashEntryType | undefined;
     if (filters.type !== undefined && filters.type !== '') {
-      if (!VALID_CASH_ENTRY_TYPES.has(filters.type as CashEntryType)) {
+      if (!isCashEntryType(filters.type)) {
         throw new DomainError(400, 'VALIDATION_ERROR', 'Type d’écriture de caisse invalide.');
       }
-      type = filters.type as CashEntryType;
+      type = filters.type;
     }
 
     let from: Date | undefined;

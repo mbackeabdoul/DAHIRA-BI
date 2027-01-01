@@ -23,6 +23,8 @@ export interface CashEntryDto {
   reversedByEntryId: string | null;
   cancellationReason: string | null;
   sassPaymentId: string | null;
+  collectionPaymentId: string | null;
+  diayanteDonationId: string | null;
   createdAt: Date;
 }
 
@@ -42,6 +44,8 @@ export interface CancelCashEntryResult {
   reversalEntry: CashEntryDto;
   cancelledEntryId: string;
   cancelledSassPaymentId: string | null;
+  cancelledCollectionPaymentId: string | null;
+  cancelledDiayanteDonationId: string | null;
   balance: number;
 }
 

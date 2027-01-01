@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cashApi } from '../../../api/cash.api';
 import type { CashEntryType, ExpenseCategory } from '../../../api/types';
+import { COLLECTIONS_QUERY_KEY } from '../../collections/collectionsApi';
+import { DIAYANTE_QUERY_KEY } from '../../diayante/diayanteApi';
 
 export const CASH_QUERY_KEY = ['cash'] as const;
 const SASS_QUERY_KEY = ['sass'] as const;
@@ -53,8 +55,10 @@ export function useCancelCashEntry() {
       cashApi.cancelEntry(args.entryId, args.reason),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: CASH_QUERY_KEY });
-      // Q3: Cancelling a Sass cash entry recalculates Sass statuses
+      // Coupled cancellation recalculates Sass, Collectes, and Diayante indicators
       void qc.invalidateQueries({ queryKey: SASS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: COLLECTIONS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: DIAYANTE_QUERY_KEY });
     },
   });
 }

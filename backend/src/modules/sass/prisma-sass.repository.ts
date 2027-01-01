@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 import { DomainError } from '../../domain/access-control.js';
 import {
   allocateSassPayment,
@@ -8,9 +8,10 @@ import {
   type ExistingMonthAllocation,
   type SassAllocationItem,
 } from '../../domain/sass.js';
+import { acquireFinanceLock } from '../../infrastructure/finance-lock.js';
 import { isPrismaUniqueTarget } from '../auth/prisma-auth.repository.js';
 import type { CashEntryDto } from '../cash/cash.repository.js';
-import { mapCashEntry } from '../cash/prisma-cash.repository.js';
+import { CASH_ENTRY_INCLUDE, mapCashEntry } from '../cash/cash-entry-mapper.js';
 import type {
   SassConfigRecord,
   SassExemptionDto,
@@ -19,16 +20,6 @@ import type {
   SassPaymentDto,
   SassRepository,
 } from './sass.repository.js';
-
-const CASH_ENTRY_INCLUDE = {
-  createdBy: { select: { id: true, fullName: true } },
-  reversedBy: { select: { id: true } },
-  sassPayment: { select: { id: true } },
-} as const;
-
-async function lockDahiraFinance(tx: Prisma.TransactionClient, dahiraId: string): Promise<void> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('finance'), hashtext(${dahiraId}))`;
-}
 
 export class PrismaSassRepository implements SassRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -65,7 +56,7 @@ export class PrismaSassRepository implements SassRepository {
     actorAccountId: string;
   }): Promise<SassConfigRecord> {
     return this.prisma.$transaction(async (tx) => {
-      await lockDahiraFinance(tx, input.dahiraId);
+      await acquireFinanceLock(tx, input.dahiraId);
 
       const existing = await tx.sassConfig.findUnique({ where: { dahiraId: input.dahiraId } });
       const existingRates = await tx.sassMonthlyRate.findMany({
@@ -258,7 +249,7 @@ export class PrismaSassRepository implements SassRepository {
   }> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        await lockDahiraFinance(tx, input.dahiraId);
+        await acquireFinanceLock(tx, input.dahiraId);
 
         const config = await tx.sassConfig.findUnique({ where: { dahiraId: input.dahiraId } });
         if (!config) {
@@ -418,7 +409,7 @@ export class PrismaSassRepository implements SassRepository {
   }): Promise<SassExemptionDto[]> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        await lockDahiraFinance(tx, input.dahiraId);
+        await acquireFinanceLock(tx, input.dahiraId);
 
         const member = await tx.member.findFirst({
           where: { id: input.memberId, dahiraId: input.dahiraId },
@@ -505,7 +496,7 @@ export class PrismaSassRepository implements SassRepository {
 
   async deleteExemption(dahiraId: string, exemptionId: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await lockDahiraFinance(tx, dahiraId);
+      await acquireFinanceLock(tx, dahiraId);
 
       const exemption = await tx.sassExemption.findFirst({
         where: { id: exemptionId, dahiraId },

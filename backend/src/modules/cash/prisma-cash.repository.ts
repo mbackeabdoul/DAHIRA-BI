@@ -6,12 +6,16 @@ import {
   assertExpenseWithinBalance,
   buildReversalReceiptReference,
   computeActiveCashTotals,
-  computeCashBalance,
   type CashEntryDirection,
   type CashEntryType,
   type ExpenseCategory,
 } from '../../domain/cash.js';
+import {
+  acquireFinanceLock,
+  computeDahiraBalanceTx,
+} from '../../infrastructure/finance-lock.js';
 import { isPrismaUniqueTarget } from '../auth/prisma-auth.repository.js';
+import { CASH_ENTRY_INCLUDE, mapCashEntry } from './cash-entry-mapper.js';
 import type {
   CancelCashEntryResult,
   CashEntryDto,
@@ -20,53 +24,7 @@ import type {
   MonthlyCashSummaryRecord,
 } from './cash.repository.js';
 
-const CASH_ENTRY_INCLUDE = {
-  createdBy: { select: { id: true, fullName: true } },
-  reversedBy: { select: { id: true } },
-  sassPayment: { select: { id: true } },
-} as const;
-
-type CashEntryRow = Prisma.CashEntryGetPayload<{ include: typeof CASH_ENTRY_INCLUDE }>;
-
-export function mapCashEntry(row: CashEntryRow): CashEntryDto {
-  return {
-    id: row.id,
-    direction: row.direction as CashEntryDirection,
-    entryType: row.entryType as CashEntryType,
-    category: (row.category as ExpenseCategory | null) ?? null,
-    amount: row.amount,
-    label: row.label,
-    receiptReference: row.receiptReference,
-    occurredAt: row.occurredAt,
-    createdBy: {
-      accountId: row.createdBy.id,
-      fullName: row.createdBy.fullName,
-    },
-    isCancelled: row.reversedBy !== null,
-    reversalOfEntryId: row.reversalOfEntryId,
-    reversedByEntryId: row.reversedBy?.id ?? null,
-    cancellationReason: row.cancellationReason,
-    sassPaymentId: row.sassPayment?.id ?? null,
-    createdAt: row.createdAt,
-  };
-}
-
-async function lockDahiraFinance(tx: Prisma.TransactionClient, dahiraId: string): Promise<void> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('finance'), hashtext(${dahiraId}))`;
-}
-
-async function computeDahiraBalanceTx(
-  tx: Prisma.TransactionClient | PrismaClient,
-  dahiraId: string,
-): Promise<number> {
-  const rows = await tx.cashEntry.findMany({
-    where: { dahiraId },
-    select: { direction: true, amount: true },
-  });
-  return computeCashBalance(
-    rows.map((r) => ({ direction: r.direction as CashEntryDirection, amount: r.amount })),
-  );
-}
+export { mapCashEntry };
 
 export class PrismaCashRepository implements CashRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -155,7 +113,7 @@ export class PrismaCashRepository implements CashRepository {
   }): Promise<{ entry: CashEntryDto; balance: number }> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        await lockDahiraFinance(tx, input.dahiraId);
+        await acquireFinanceLock(tx, input.dahiraId);
         const currentBalance = await computeDahiraBalanceTx(tx, input.dahiraId);
 
         const created = await tx.cashEntry.create({
@@ -201,7 +159,7 @@ export class PrismaCashRepository implements CashRepository {
   }): Promise<{ entry: CashEntryDto; balance: number }> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        await lockDahiraFinance(tx, input.dahiraId);
+        await acquireFinanceLock(tx, input.dahiraId);
         const currentBalance = await computeDahiraBalanceTx(tx, input.dahiraId);
 
         assertExpenseWithinBalance(currentBalance, input.amount);
@@ -247,13 +205,15 @@ export class PrismaCashRepository implements CashRepository {
   }): Promise<CancelCashEntryResult> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        await lockDahiraFinance(tx, input.dahiraId);
+        await acquireFinanceLock(tx, input.dahiraId);
 
         const target = await tx.cashEntry.findFirst({
           where: { id: input.entryId, dahiraId: input.dahiraId },
           include: {
             reversedBy: { select: { id: true } },
             sassPayment: { select: { id: true, status: true } },
+            collectionPayment: { select: { id: true, status: true } },
+            diayanteDonation: { select: { id: true, status: true } },
           },
         });
 
@@ -323,6 +283,34 @@ export class PrismaCashRepository implements CashRepository {
           cancelledSassPaymentId = target.sassPayment.id;
         }
 
+        let cancelledCollectionPaymentId: string | null = null;
+        if (target.collectionPayment && target.collectionPayment.status === 'active') {
+          await tx.collectionPayment.update({
+            where: { id: target.collectionPayment.id },
+            data: {
+              status: 'cancelled',
+              cancelledAt: input.now,
+              cancelledByAccountId: input.actorAccountId,
+              cancellationReason: trimmedReason,
+            },
+          });
+          cancelledCollectionPaymentId = target.collectionPayment.id;
+        }
+
+        let cancelledDiayanteDonationId: string | null = null;
+        if (target.diayanteDonation && target.diayanteDonation.status === 'confirmed') {
+          await tx.diayanteDonation.update({
+            where: { id: target.diayanteDonation.id },
+            data: {
+              status: 'cancelled',
+              cancelledAt: input.now,
+              cancelledByAccountId: input.actorAccountId,
+              cancellationReason: trimmedReason,
+            },
+          });
+          cancelledDiayanteDonationId = target.diayanteDonation.id;
+        }
+
         const newBalance =
           reversalDirection === 'in'
             ? currentBalance + target.amount
@@ -332,6 +320,8 @@ export class PrismaCashRepository implements CashRepository {
           reversalEntry: mapCashEntry(reversalRow),
           cancelledEntryId: target.id,
           cancelledSassPaymentId,
+          cancelledCollectionPaymentId,
+          cancelledDiayanteDonationId,
           balance: newBalance,
         };
       });

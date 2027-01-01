@@ -25,3 +25,24 @@ h1, h2, h3, .font-display {
   background-size: 20px 20px;
   background-position: 0 0, 10px 10px;
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body {
+    background-color: #ffffff;
+  }
+
+  .member-card-print-area {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

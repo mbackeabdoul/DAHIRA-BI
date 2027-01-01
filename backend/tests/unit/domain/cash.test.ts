@@ -52,6 +52,8 @@ describe('Domain: Immutable cash ledger, balance, totals and cancellation rules 
 
     expect(totals).toEqual({
       sassMonthlyIn: 4000,
+      collectionIn: 0,
+      diayanteIn: 0,
       manualIn: 15000,
       totalIn: 19000,
       expensesOut: 7000,

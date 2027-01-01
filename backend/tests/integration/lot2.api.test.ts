@@ -22,6 +22,11 @@ describe.skipIf(!testDbUrl)(
 
     async function resetDatabase() {
       await prisma.$transaction([
+        prisma.collectionPayment.deleteMany(),
+        prisma.collectionParticipant.deleteMany(),
+        prisma.collection.deleteMany(),
+        prisma.diayanteDonation.deleteMany(),
+        prisma.diayanteCampaign.deleteMany(),
         prisma.sassPaymentAllocation.deleteMany(),
         prisma.sassPayment.deleteMany(),
         prisma.sassExemption.deleteMany(),
@@ -604,6 +609,8 @@ describe.skipIf(!testDbUrl)(
       expect(journal.body.balance).toBe(6000);
       expect(journal.body.totals).toEqual({
         sassMonthlyIn: 0,
+        collectionIn: 0,
+        diayanteIn: 0,
         manualIn: 10000,
         totalIn: 10000,
         expensesOut: 4000,

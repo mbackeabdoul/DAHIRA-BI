@@ -21,6 +21,12 @@ export type ErrorCode =
   | 'SASS_NOT_CONFIGURED'
   | 'INVALID_CSV'
   | 'NO_VALID_ROWS'
+  | 'COLLECTION_CLOSED'
+  | 'COLLECTION_ALREADY_CLOSED'
+  | 'MEMBER_NOT_IN_COLLECTION'
+  | 'CAMPAIGN_CLOSED'
+  | 'CAMPAIGN_ALREADY_CLOSED'
+  | 'ALREADY_CONFIRMED'
   | 'RATE_LIMITED'
   | 'INTERNAL_ERROR';
 
@@ -149,6 +155,24 @@ export function assertCanReadMemberSass(
     403,
     'FORBIDDEN',
     'Vous ne pouvez consulter que votre propre situation Sass.',
+  );
+}
+
+export function assertCanReadMemberCard(
+  actorMemberId: string | null,
+  targetMemberId: string,
+  effectivePermissions: readonly PermissionId[],
+): void {
+  if (actorMemberId && actorMemberId === targetMemberId) {
+    return;
+  }
+  if (effectivePermissions.includes('members:manage')) {
+    return;
+  }
+  throw new DomainError(
+    403,
+    'FORBIDDEN',
+    'Vous ne pouvez consulter que votre propre carte de membre.',
   );
 }
 

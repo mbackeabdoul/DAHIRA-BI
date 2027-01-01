@@ -5,6 +5,7 @@ import type { MemberItem } from '../../../api/types';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { TemporaryPasswordModal } from '../../../components/TemporaryPasswordModal';
 import { useAssignRole, useRemoveRole, useRolesList } from '../../roles/hooks/useRoles';
+import { MemberCardModal } from '../components/MemberCardModal';
 import { MemberDetailPanel } from '../components/MemberDetailPanel';
 import { MemberFormModal } from '../components/MemberFormModal';
 import { MembersCsvImportModal } from '../components/MembersCsvImportModal';
@@ -38,6 +39,7 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
     temporaryPassword: string;
   } | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [cardMember, setCardMember] = useState<MemberItem | null>(null);
 
   const membersQuery = useMembersList({
     search: search.trim() || undefined,
@@ -173,12 +175,14 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
           loading={membersQuery.isLoading}
           selectedId={selectedMember?.id ?? null}
           onSelect={setSelectedId}
+          onOpenCard={setCardMember}
         />
 
         <MemberDetailPanel
           member={selectedMember}
           roles={rolesQuery.data ?? []}
           isDieuwrigne={isDieuwrigne}
+          onOpenCard={setCardMember}
           onEdit={(member) => {
             setActionError(null);
             setFormState({ mode: 'edit', member });
@@ -274,6 +278,14 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
       )}
 
       {csvImportOpen && <MembersCsvImportModal onClose={() => setCsvImportOpen(false)} />}
+
+      {cardMember && (
+        <MemberCardModal
+          memberId={cardMember.id}
+          memberName={cardMember.fullName}
+          onClose={() => setCardMember(null)}
+        />
+      )}
     </div>
   );
 }
