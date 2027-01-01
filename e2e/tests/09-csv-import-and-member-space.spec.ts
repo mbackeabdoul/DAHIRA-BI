@@ -44,6 +44,8 @@ test.describe('E2E 09 — Import CSV 3 étapes, remise unique secrets et Espace 
     const regABody = await regA.json();
     const dahiraAId = regABody.dahira.id as string;
     const chefMemberId = regABody.member.id as string;
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.locator('aside').getByRole('link', { name: 'Membres' }).click();
     await expect(page).toHaveURL(/\/members$/);
 
     // Configurer Sass et créer une écriture nominative confidentielle + dépense pour vérifier la synthèse Q2 plus tard

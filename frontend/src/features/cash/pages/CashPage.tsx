@@ -28,6 +28,8 @@ import {
 
 const ENTRY_TYPE_LABELS: Record<CashEntryType, string> = {
   sass_monthly: 'Sass mensuel',
+  collection: 'Collecte',
+  diayante: 'Diayante',
   manual_in: 'Entrée manuelle',
   expense: 'Dépense',
   reversal: 'Contre-écriture',
@@ -36,6 +38,8 @@ const ENTRY_TYPE_LABELS: Record<CashEntryType, string> = {
 function EntryTypeBadge({ entry }: { entry: CashEntryDto }) {
   const styles: Record<CashEntryType, string> = {
     sass_monthly: 'bg-emerald-50 text-[#15803D] border-emerald-200',
+    collection: 'bg-green-50 text-[#14532D] border-green-200',
+    diayante: 'bg-amber-50 text-[#9A7B16] border-[#C9A227]/40',
     manual_in: 'bg-teal-50 text-teal-800 border-teal-200',
     expense: 'bg-red-50 text-[#B91C1C] border-red-200',
     reversal: 'bg-amber-50 text-[#B45309] border-amber-200',
@@ -129,7 +133,11 @@ export function CashPage() {
       setActionSuccess(
         res.cancelledSassPaymentId
           ? `Écriture annulée (${res.reversalEntry.receiptReference}). Le paiement Sass lié a été annulé et les échéances recalculées.`
-          : `Écriture annulée par contre-écriture (${res.reversalEntry.receiptReference}).`,
+          : res.cancelledCollectionPaymentId
+            ? `Écriture annulée (${res.reversalEntry.receiptReference}). Le paiement de collecte lié a été annulé et la progression recalculée.`
+            : res.cancelledDiayanteDonationId
+              ? `Écriture annulée (${res.reversalEntry.receiptReference}). Le don Diayante lié a été annulé et les totaux recalculés.`
+              : `Écriture annulée par contre-écriture (${res.reversalEntry.receiptReference}).`,
       );
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Annulation impossible.');
@@ -192,8 +200,8 @@ export function CashPage() {
         </div>
       )}
 
-      {/* Balance + 3 Aggregate Totals */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* Balance + Aggregate Totals */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         <div className="bg-[#14532D] text-white rounded-2xl p-5 islamic-pattern">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-white/80 uppercase tracking-wide">
@@ -216,8 +224,24 @@ export function CashPage() {
         </div>
 
         <div className="bg-white border border-[#E5E2D9] rounded-2xl p-5">
+          <p className="text-xs font-semibold text-[#707A6A] uppercase tracking-wide">Collectes</p>
+          <p className="font-display text-2xl font-bold text-[#14532D] mt-1.5">
+            {formatFcfa(data?.totals.collectionIn ?? 0)}
+          </p>
+          <p className="text-xs text-[#707A6A] mt-1">Versements de collectes actifs</p>
+        </div>
+
+        <div className="bg-white border border-[#E5E2D9] rounded-2xl p-5">
+          <p className="text-xs font-semibold text-[#707A6A] uppercase tracking-wide">Diayante</p>
+          <p className="font-display text-2xl font-bold text-[#9A7B16] mt-1.5">
+            {formatFcfa(data?.totals.diayanteIn ?? 0)}
+          </p>
+          <p className="text-xs text-[#707A6A] mt-1">Dons Diayante confirmés actifs</p>
+        </div>
+
+        <div className="bg-white border border-[#E5E2D9] rounded-2xl p-5">
           <p className="text-xs font-semibold text-[#707A6A] uppercase tracking-wide">
-            Autres entrées
+            Entrées manuelles
           </p>
           <p className="font-display text-2xl font-bold text-[#14532D] mt-1.5">
             {formatFcfa(data?.totals.manualIn ?? 0)}
@@ -248,6 +272,8 @@ export function CashPage() {
           >
             <option value="">Tous les types</option>
             <option value="sass_monthly">Sass mensuel</option>
+            <option value="collection">Collecte</option>
+            <option value="diayante">Diayante</option>
             <option value="manual_in">Entrée manuelle</option>
             <option value="expense">Dépense</option>
             <option value="reversal">Contre-écriture</option>

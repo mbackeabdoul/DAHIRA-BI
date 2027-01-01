@@ -1,5 +1,5 @@
 import { assertHasPermission, DomainError } from '../../domain/access-control.js';
-import { isExpenseCategory, type CashEntryType } from '../../domain/cash.js';
+import { isCashEntryType, isExpenseCategory, type CashEntryType } from '../../domain/cash.js';
 import { assertValidFcfaAmount } from '../../domain/money.js';
 import {
   addMonths,
@@ -7,19 +7,13 @@ import {
   isValidYearMonth,
 } from '../../domain/sass.js';
 import type { AuthenticatedContext } from '../auth/auth.repository.js';
+import type { ActivityLogRecorder } from '../activity-logs/activity-log.recorder.js';
 import type {
   CancelCashEntryResult,
   CashEntryDto,
   CashRepository,
   ListCashEntriesResult,
 } from './cash.repository.js';
-
-const VALID_CASH_ENTRY_TYPES = new Set<CashEntryType>([
-  'sass_monthly',
-  'manual_in',
-  'expense',
-  'reversal',
-]);
 
 function parseStrictDateOnly(raw: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
@@ -74,7 +68,10 @@ function getMonthUtcBounds(month: string): { start: Date; endExclusive: Date } {
 }
 
 export class CashService {
-  constructor(private readonly repo: CashRepository) {}
+  constructor(
+    private readonly repo: CashRepository,
+    private readonly activityLog?: ActivityLogRecorder,
+  ) {}
 
   async getSummary(
     actor: AuthenticatedContext,
@@ -112,10 +109,10 @@ export class CashService {
 
     let type: CashEntryType | undefined;
     if (filters.type !== undefined && filters.type !== '') {
-      if (!VALID_CASH_ENTRY_TYPES.has(filters.type as CashEntryType)) {
+      if (!isCashEntryType(filters.type)) {
         throw new DomainError(400, 'VALIDATION_ERROR', 'Type d’écriture de caisse invalide.');
       }
-      type = filters.type as CashEntryType;
+      type = filters.type;
     }
 
     let from: Date | undefined;
@@ -171,7 +168,7 @@ export class CashService {
 
     const occurredAt = parseOptionalOccurredAt(input.occurredAt, now);
 
-    return this.repo.createManualIn({
+    const res = await this.repo.createManualIn({
       dahiraId: actor.dahiraId!,
       amount,
       label,
@@ -179,6 +176,17 @@ export class CashService {
       occurredAt,
       createdByAccountId: actor.accountId,
     });
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'finances',
+      action: 'cash.entry_recorded',
+      summary: `Entrée de caisse : ${label} (${amount} FCFA)`,
+      targetType: 'cash_entry',
+      targetId: res.entry.id,
+      metadata: { direction: 'in', entryType: 'manual_in', amount, receiptReference },
+    });
+    return res;
   }
 
   async createExpense(
@@ -220,7 +228,7 @@ export class CashService {
 
     const occurredAt = parseOptionalOccurredAt(input.occurredAt, now);
 
-    return this.repo.createExpense({
+    const res = await this.repo.createExpense({
       dahiraId: actor.dahiraId!,
       amount,
       category: input.category,
@@ -229,6 +237,17 @@ export class CashService {
       occurredAt,
       createdByAccountId: actor.accountId,
     });
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'finances',
+      action: 'cash.entry_recorded',
+      summary: `Dépense enregistrée : ${label} (${amount} FCFA)`,
+      targetType: 'cash_entry',
+      targetId: res.entry.id,
+      metadata: { direction: 'out', entryType: 'expense', category: input.category, amount, receiptReference },
+    });
+    return res;
   }
 
   async cancelEntry(
@@ -248,12 +267,23 @@ export class CashService {
       );
     }
 
-    return this.repo.cancelEntry({
+    const res = await this.repo.cancelEntry({
       dahiraId: actor.dahiraId!,
       entryId,
       reason,
       actorAccountId: actor.accountId,
       now,
     });
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'finances',
+      action: 'cash.entry_cancelled',
+      summary: `Annulation écriture de caisse (${reason})`,
+      targetType: 'cash_entry',
+      targetId: entryId,
+      metadata: { originalEntryId: entryId, reversalEntryId: res.reversalEntry.id, reason },
+    });
+    return res;
   }
 }

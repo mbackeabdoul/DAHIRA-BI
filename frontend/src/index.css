@@ -25,3 +25,34 @@ h1, h2, h3, .font-display {
   background-size: 20px 20px;
   background-position: 0 0, 10px 10px;
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .member-card-print-area {
+    width: 108mm !important;
+    max-width: 108mm !important;
+    margin: 0 auto !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

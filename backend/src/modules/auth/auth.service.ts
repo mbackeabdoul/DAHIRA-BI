@@ -200,6 +200,8 @@ export class AuthService {
       dahiraName: acc.dahiraName,
       dahiraCity: acc.dahiraCity,
       dahiraStatus: acc.dahiraStatus,
+      dahiraHasLogo: acc.dahiraLogoUpdatedAt !== null && acc.dahiraLogoUpdatedAt !== undefined,
+      dahiraLogoUpdatedAt: acc.dahiraLogoUpdatedAt ? acc.dahiraLogoUpdatedAt.toISOString() : null,
       memberId: acc.memberId,
       permissions: computeEffectivePermissions(acc.accountType, acc.rolePermissionLists),
     };

@@ -2,11 +2,13 @@ import { Router } from 'express';
 import { assertHasPermission, DomainError } from '../../domain/access-control.js';
 import { createRequireAuth, requireDahiraAccess } from '../../presentation/middleware.js';
 import type { AuthService } from '../auth/auth.service.js';
+import type { CashReportService } from './cash-report.service.js';
 import type { CashService } from './cash.service.js';
 
 export function createCashRouter(
   authService: AuthService,
   cashService: CashService,
+  cashReportService?: CashReportService,
 ): Router {
   const router = Router();
   const requireAuth = createRequireAuth(authService);
@@ -104,6 +106,43 @@ export function createCashRouter(
       next(err);
     }
   });
+
+  if (cashReportService) {
+    router.get('/active-members', async (req, res, next) => {
+      try {
+        res.setHeader('Cache-Control', 'no-store');
+        const result = await cashReportService.listActiveMembers(req.auth!);
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    router.get('/reports/monthly', async (req, res, next) => {
+      try {
+        res.setHeader('Cache-Control', 'no-store');
+        const report = await cashReportService.getMonthlyReport(req.auth!, req.query.month);
+        res.status(200).json(report);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    router.get('/reports/monthly/export', async (req, res, next) => {
+      try {
+        res.setHeader('Cache-Control', 'no-store');
+        const result = await cashReportService.exportMonthlyReportCsv(
+          req.auth!,
+          req.query.month,
+        );
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+        res.status(200).send(result.csv);
+      } catch (err) {
+        next(err);
+      }
+    });
+  }
 
   return router;
 }

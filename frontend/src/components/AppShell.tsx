@@ -1,6 +1,22 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Building2, Coins, Landmark, LogOut, Shield, User, Users } from 'lucide-react';
+import {
+  Building2,
+  CalendarDays,
+  Coins,
+  FileBarChart2,
+  FolderKanban,
+  HeartHandshake,
+  Landmark,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  Shield,
+  User,
+  Users,
+} from 'lucide-react';
+import { AlertsBellPopover } from '../features/dashboard/AlertsBellPopover';
+import { getDahiraLogoUrl } from '../features/members/memberPhotoApi';
 
 interface NavItem {
   to: string;
@@ -14,9 +30,12 @@ interface AppShellProps {
   subtitle?: string;
   userName: string;
   userBadge: string;
+  canAccessDashboard?: boolean;
   canManageMembers?: boolean;
   canManageFinances?: boolean;
   isDieuwrigne?: boolean;
+  dahiraHasLogo?: boolean;
+  dahiraLogoUpdatedAt?: string | null;
   onLogout: () => void;
   children: ReactNode;
 }
@@ -27,13 +46,17 @@ export function AppShell({
   subtitle,
   userName,
   userBadge,
+  canAccessDashboard = false,
   canManageMembers = false,
   canManageFinances = false,
   isDieuwrigne = false,
+  dahiraHasLogo = false,
+  dahiraLogoUpdatedAt = null,
   onLogout,
   children,
 }: AppShellProps) {
   const location = useLocation();
+  const customLogoAlt = subtitle ? `Logo ${subtitle.split(' — ')[0]}` : 'Logo de la dahira';
 
   const navItems: NavItem[] =
     mode === 'super_admin'
@@ -42,27 +65,47 @@ export function AppShell({
           { to: '/super-admin/profile', label: 'Mon profil', icon: User },
         ]
       : [
+          ...(canAccessDashboard
+            ? [{ to: '/dashboard', label: 'Tableau de bord', icon: LayoutDashboard }]
+            : []),
           ...(canManageMembers ? [{ to: '/members', label: 'Membres', icon: Users }] : []),
           ...(canManageFinances
             ? [
                 { to: '/sass', label: 'Sass mensuel', icon: Coins },
+                { to: '/collections', label: 'Collectes', icon: FolderKanban },
+                { to: '/diayante', label: 'Diayante', icon: HeartHandshake },
                 { to: '/cash', label: 'Caisse', icon: Landmark },
+                { to: '/reports', label: 'Rapports', icon: FileBarChart2 },
               ]
             : []),
-          ...(isDieuwrigne ? [{ to: '/roles', label: 'Rôles', icon: Shield }] : []),
+          { to: '/events', label: 'Événements', icon: CalendarDays },
+          ...(isDieuwrigne
+            ? [
+                { to: '/roles', label: 'Rôles', icon: Shield },
+                { to: '/settings', label: 'Paramètres', icon: Settings },
+              ]
+            : []),
           { to: '/my-space', label: 'Mon espace', icon: User },
         ];
 
   return (
-    <div className="min-h-screen md:h-screen md:overflow-hidden bg-[#FAF8F3] flex flex-col md:flex-row">
+    <div className="min-h-screen md:h-screen md:overflow-hidden print:min-h-0 print:h-auto print:block print:overflow-visible bg-[#FAF8F3] print:bg-white flex flex-col md:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:h-screen md:flex-col bg-[#14532D] text-white shrink-0 islamic-pattern overflow-y-auto">
+      <aside className="hidden md:flex md:w-64 md:h-screen md:flex-col bg-[#14532D] text-white shrink-0 islamic-pattern overflow-y-auto print:hidden">
         <div className="px-5 py-5 border-b border-white/10 flex items-center gap-3">
-          <img
-            src="/logo-dahira-bi.png"
-            alt="Dahira-Bi"
-            className="w-10 h-10 rounded-lg bg-[#FAF8F3] p-0.5 object-contain"
-          />
+          {mode === 'dahira' && dahiraHasLogo ? (
+            <img
+              src={getDahiraLogoUrl(dahiraLogoUpdatedAt)}
+              alt={customLogoAlt}
+              className="w-10 h-10 rounded-lg bg-[#FAF8F3] p-0.5 object-contain shrink-0"
+            />
+          ) : (
+            <img
+              src="/logo-dahira-bi.png"
+              alt="Dahira-Bi"
+              className="w-10 h-10 rounded-lg bg-[#FAF8F3] p-0.5 object-contain shrink-0"
+            />
+          )}
           <div className="min-w-0">
             <p className="font-display font-bold text-lg leading-tight">
               <span>Dahira</span>
@@ -106,9 +149,9 @@ export function AppShell({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden print:h-auto print:min-h-0 print:block print:overflow-visible">
         {/* Desktop Top Navbar / Mobile Header */}
-        <header className="shrink-0 bg-[#14532D] md:bg-white text-white md:text-[#181D16] border-b border-[#E5E2D9] px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
+        <header className="print:hidden shrink-0 bg-[#14532D] md:bg-white text-white md:text-[#181D16] border-b border-[#E5E2D9] px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <h1 className="font-display text-lg md:text-xl font-bold truncate">{title}</h1>
             {subtitle && (
@@ -118,6 +161,11 @@ export function AppShell({
             )}
           </div>
           <div className="flex items-center gap-3 shrink-0">
+            {mode === 'dahira' && canAccessDashboard && (
+              <div className="print:hidden">
+                <AlertsBellPopover enabled />
+              </div>
+            )}
             <div className="text-right hidden sm:block">
               <p className="text-sm font-semibold leading-tight">{userName}</p>
               <p className="text-xs text-white/80 md:text-[#404A3B]">{userBadge}</p>
@@ -134,8 +182,8 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 md:overflow-y-auto">
-          <div className="p-4 md:p-8 pb-24 md:pb-8 max-w-6xl w-full mx-auto">
+        <main className="flex-1 md:overflow-y-auto print:block print:overflow-visible">
+          <div className="p-4 md:p-8 pb-24 md:pb-8 print:p-0 print:m-0 max-w-6xl w-full mx-auto print:max-w-none">
             {children}
           </div>
         </main>
@@ -143,7 +191,7 @@ export function AppShell({
 
       {/* Mobile Fixed Bottom Navigation Bar */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E5E2D9] px-2 py-2 flex items-center justify-around shadow-[0_-4px_16px_rgba(20,83,45,0.08)]"
+        className="print:hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E5E2D9] px-2 py-2 flex items-center justify-start sm:justify-around gap-1 overflow-x-auto shadow-[0_-4px_16px_rgba(20,83,45,0.08)]"
         aria-label="Navigation mobile"
       >
         {navItems.map((item) => {
@@ -153,7 +201,7 @@ export function AppShell({
             <Link
               key={item.to}
               to={item.to}
-              className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-xs font-semibold ${
+              className={`shrink-0 min-w-[68px] min-h-[44px] flex flex-col items-center justify-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold whitespace-nowrap ${
                 active ? 'text-[#14532D]' : 'text-[#707A6A]'
               }`}
             >

@@ -5,6 +5,7 @@ import type { MemberItem } from '../../../api/types';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { TemporaryPasswordModal } from '../../../components/TemporaryPasswordModal';
 import { useAssignRole, useRemoveRole, useRolesList } from '../../roles/hooks/useRoles';
+import { MemberCardModal } from '../components/MemberCardModal';
 import { MemberDetailPanel } from '../components/MemberDetailPanel';
 import { MemberFormModal } from '../components/MemberFormModal';
 import { MembersCsvImportModal } from '../components/MembersCsvImportModal';
@@ -38,6 +39,7 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
     temporaryPassword: string;
   } | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [cardMember, setCardMember] = useState<MemberItem | null>(null);
 
   const membersQuery = useMembersList({
     search: search.trim() || undefined,
@@ -108,7 +110,8 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
     (membersQuery.error instanceof ApiError ? membersQuery.error.message : null);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-0">
+      <div className={cardMember ? 'space-y-6 print:hidden' : 'space-y-6'}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-[#707A6A] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -173,12 +176,14 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
           loading={membersQuery.isLoading}
           selectedId={selectedMember?.id ?? null}
           onSelect={setSelectedId}
+          onOpenCard={setCardMember}
         />
 
         <MemberDetailPanel
           member={selectedMember}
           roles={rolesQuery.data ?? []}
           isDieuwrigne={isDieuwrigne}
+          onOpenCard={setCardMember}
           onEdit={(member) => {
             setActionError(null);
             setFormState({ mode: 'edit', member });
@@ -201,6 +206,7 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
             setConfirmAction({ type: 'remove_role', member, roleId, roleName })
           }
         />
+      </div>
       </div>
 
       {formState && (
@@ -274,6 +280,14 @@ export function MembersPage({ isDieuwrigne }: { isDieuwrigne: boolean }) {
       )}
 
       {csvImportOpen && <MembersCsvImportModal onClose={() => setCsvImportOpen(false)} />}
+
+      {cardMember && (
+        <MemberCardModal
+          memberId={cardMember.id}
+          memberName={cardMember.fullName}
+          onClose={() => setCardMember(null)}
+        />
+      )}
     </div>
   );
 }

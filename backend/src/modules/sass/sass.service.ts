@@ -23,6 +23,7 @@ import {
   type SassMonthStatus,
 } from '../../domain/sass.js';
 import type { AuthenticatedContext } from '../auth/auth.repository.js';
+import type { ActivityLogRecorder } from '../activity-logs/activity-log.recorder.js';
 import type { CashEntryDto } from '../cash/cash.repository.js';
 import { parseOptionalOccurredAt } from '../cash/cash.service.js';
 import type {
@@ -68,7 +69,10 @@ function toConfigDto(config: SassConfigRecord | null, currentMonth: string): Sas
 }
 
 export class SassService {
-  constructor(private readonly repo: SassRepository) {}
+  constructor(
+    private readonly repo: SassRepository,
+    private readonly activityLog?: ActivityLogRecorder,
+  ) {}
 
   async getConfig(
     actor: AuthenticatedContext,
@@ -102,6 +106,20 @@ export class SassService {
       currentMonth,
       nextMonth,
       actorAccountId: actor.accountId,
+    });
+
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'finances',
+      action: 'sass.config_updated',
+      summary: `Mise à jour configuration Sass (${validated.monthlyAmount} FCFA)`,
+      targetType: 'sass_config',
+      metadata: {
+        monthlyAmount: validated.monthlyAmount,
+        dueDay: validated.dueDay,
+        lateThresholdMonths: validated.lateThresholdMonths,
+      },
     });
 
     return toConfigDto(saved, currentMonth)!;
@@ -304,7 +322,7 @@ export class SassService {
 
     const paidAt = parseOptionalOccurredAt(input.paidAt, now);
 
-    return this.repo.recordPayment({
+    const result = await this.repo.recordPayment({
       dahiraId: actor.dahiraId!,
       memberId,
       amount,
@@ -312,6 +330,17 @@ export class SassService {
       paidAt,
       actorAccountId: actor.accountId,
     });
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'finances',
+      action: 'sass.payment_recorded',
+      summary: `Paiement Sass enregistré (${amount} FCFA — ${receiptReference})`,
+      targetType: 'sass_payment',
+      targetId: result.payment.id,
+      metadata: { memberId, amount, receiptReference },
+    });
+    return result;
   }
 
   async createExemptions(
@@ -369,13 +398,24 @@ export class SassService {
       reason = trimmed || null;
     }
 
-    return this.repo.createExemptions({
+    const created = await this.repo.createExemptions({
       dahiraId: actor.dahiraId!,
       memberId,
       months: uniqueMonths,
       reason,
       actorAccountId: actor.accountId,
     });
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'finances',
+      action: 'sass.exemption_created',
+      summary: `Exonération Sass créée (${uniqueMonths.join(', ')})`,
+      targetType: 'member',
+      targetId: memberId,
+      metadata: { memberId, months: uniqueMonths },
+    });
+    return created;
   }
 
   async deleteExemption(actor: AuthenticatedContext, exemptionId: string): Promise<void> {

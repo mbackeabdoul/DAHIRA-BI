@@ -54,7 +54,7 @@ test.describe('E2E 07 — Sass mensuel : config, paiements, exonérations, RM-07
     const regBody = await regRes.json();
     const dahiraId = regBody.dahira.id as string;
     const chefMemberId = regBody.member.id as string;
-    await expect(page).toHaveURL(/\/members$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
 
     // Aller sur /sass via la sidebar
     await page.locator('aside').getByRole('link', { name: 'Sass mensuel' }).click();

@@ -8,6 +8,7 @@ import {
 import { generateTemporaryPassword } from '../../domain/password.js';
 import { hashPassword } from '../../infrastructure/security.js';
 import type { AuthenticatedContext } from '../auth/auth.repository.js';
+import type { ActivityLogRecorder } from '../activity-logs/activity-log.recorder.js';
 import type { MemberDto, MembersRepository } from './members.repository.js';
 
 export interface CsvImportCreatedItem {
@@ -34,7 +35,10 @@ export interface CsvImportConfirmResult {
 }
 
 export class MembersImportService {
-  constructor(private readonly repo: MembersRepository) {}
+  constructor(
+    private readonly repo: MembersRepository,
+    private readonly activityLog?: ActivityLogRecorder,
+  ) {}
 
   getTemplate(actor: AuthenticatedContext): string {
     assertHasPermission(actor.permissions, 'members:manage');
@@ -182,6 +186,20 @@ export class MembersImportService {
         },
       );
     }
+
+    await this.activityLog?.record({
+      dahiraId: actor.dahiraId!,
+      actorAccountId: actor.accountId,
+      category: 'members',
+      action: 'member.csv_imported',
+      summary: `Import CSV de ${created.length} membre(s) (${skipped.length} ignoré(s))`,
+      targetType: 'member',
+      metadata: {
+        totalRows: preview.summary.totalRows,
+        createdCount: created.length,
+        skippedCount: skipped.length,
+      },
+    });
 
     return {
       summary: {

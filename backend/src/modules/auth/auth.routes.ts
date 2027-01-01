@@ -94,6 +94,8 @@ export function createAuthRouter(authService: AuthService, config: AppConfig): R
         name: auth.dahiraName,
         city: auth.dahiraCity,
         status: auth.dahiraStatus,
+        hasLogo: auth.dahiraHasLogo ?? false,
+        logoUpdatedAt: auth.dahiraLogoUpdatedAt ?? null,
       },
       memberId: auth.memberId,
       permissions: auth.permissions,

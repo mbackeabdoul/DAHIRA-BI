@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
@@ -8,10 +8,16 @@ import { AuthPage } from './features/auth/pages/AuthPage';
 import { MandatoryPasswordChangePage } from './features/auth/pages/MandatoryPasswordChangePage';
 import { SuspendedDahiraPage } from './features/auth/pages/SuspendedDahiraPage';
 import { CashPage } from './features/cash/pages/CashPage';
+import { CollectionsPage } from './features/collections/CollectionsPage';
+import { DashboardPage } from './features/dashboard/DashboardPage';
+import { DiayantePage } from './features/diayante/DiayantePage';
+import { EventsPage } from './features/events/EventsPage';
 import { MembersPage } from './features/members/pages/MembersPage';
 import { MySpacePage } from './features/members/pages/MySpacePage';
+import { MonthlyReportPage } from './features/reports/MonthlyReportPage';
 import { RolesPage } from './features/roles/pages/RolesPage';
 import { SassPage } from './features/sass/pages/SassPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { SuperAdminLoginPage } from './features/super-admin/pages/SuperAdminLoginPage';
 import {
   SuperAdminDahirasPage,
@@ -116,118 +122,77 @@ function AppRoutes() {
     const isDieuwrigne = account.accountType === 'dieuwrigne';
     const canManageMembers = permissions.includes('members:manage');
     const canManageFinances = permissions.includes('finances:manage');
-    const defaultRoute = canManageMembers
-      ? '/members'
-      : canManageFinances
-        ? '/sass'
-        : '/my-space';
+    const canManageEvents = permissions.includes('events:manage');
+    const canAccessDashboard = isDieuwrigne || permissions.length > 0;
+    const defaultRoute = canAccessDashboard ? '/dashboard' : '/my-space';
+    const badge = isDieuwrigne
+      ? 'Dieuwrigne'
+      : permissions.length > 0
+        ? 'Délégué'
+        : 'Membre';
+
+    const wrapDahira = (title: string, element: ReactNode) => (
+      <AppShell
+        mode="dahira"
+        title={title}
+        subtitle={`${dahira.name} — ${dahira.city}`}
+        userName={account.fullName}
+        userBadge={badge}
+        canAccessDashboard={canAccessDashboard}
+        canManageMembers={canManageMembers}
+        canManageFinances={canManageFinances}
+        isDieuwrigne={isDieuwrigne}
+        dahiraHasLogo={Boolean(dahira.hasLogo)}
+        dahiraLogoUpdatedAt={dahira.logoUpdatedAt ?? null}
+        onLogout={() => void logout('dahira')}
+      >
+        {element}
+      </AppShell>
+    );
 
     return (
       <Routes>
+        {canAccessDashboard && (
+          <Route path="/dashboard" element={wrapDahira('Tableau de bord', <DashboardPage />)} />
+        )}
         {canManageMembers && (
           <Route
             path="/members"
-            element={
-              <AppShell
-                mode="dahira"
-                title="Gestion des membres"
-                subtitle={`${dahira.name} — ${dahira.city}`}
-                userName={account.fullName}
-                userBadge={isDieuwrigne ? 'Dieuwrigne' : 'Délégué'}
-                canManageMembers={canManageMembers}
-                canManageFinances={canManageFinances}
-                isDieuwrigne={isDieuwrigne}
-                onLogout={() => void logout('dahira')}
-              >
-                <MembersPage isDieuwrigne={isDieuwrigne} />
-              </AppShell>
-            }
+            element={wrapDahira('Gestion des membres', <MembersPage isDieuwrigne={isDieuwrigne} />)}
           />
         )}
         {canManageFinances && (
-          <Route
-            path="/sass"
-            element={
-              <AppShell
-                mode="dahira"
-                title="Sass mensuel"
-                subtitle={`${dahira.name} — ${dahira.city}`}
-                userName={account.fullName}
-                userBadge={isDieuwrigne ? 'Dieuwrigne' : 'Délégué'}
-                canManageMembers={canManageMembers}
-                canManageFinances={canManageFinances}
-                isDieuwrigne={isDieuwrigne}
-                onLogout={() => void logout('dahira')}
-              >
-                <SassPage />
-              </AppShell>
-            }
-          />
+          <Route path="/sass" element={wrapDahira('Sass mensuel', <SassPage />)} />
+        )}
+        {canManageFinances && (
+          <Route path="/collections" element={wrapDahira('Collectes', <CollectionsPage />)} />
+        )}
+        {canManageFinances && (
+          <Route path="/diayante" element={wrapDahira('Diayante', <DiayantePage />)} />
+        )}
+        {canManageFinances && (
+          <Route path="/cash" element={wrapDahira('Caisse de la dahira', <CashPage />)} />
         )}
         {canManageFinances && (
           <Route
-            path="/cash"
-            element={
-              <AppShell
-                mode="dahira"
-                title="Caisse de la dahira"
-                subtitle={`${dahira.name} — ${dahira.city}`}
-                userName={account.fullName}
-                userBadge={isDieuwrigne ? 'Dieuwrigne' : 'Délégué'}
-                canManageMembers={canManageMembers}
-                canManageFinances={canManageFinances}
-                isDieuwrigne={isDieuwrigne}
-                onLogout={() => void logout('dahira')}
-              >
-                <CashPage />
-              </AppShell>
-            }
-          />
-        )}
-        {isDieuwrigne && (
-          <Route
-            path="/roles"
-            element={
-              <AppShell
-                mode="dahira"
-                title="Rôles de la dahira"
-                subtitle={`${dahira.name} — ${dahira.city}`}
-                userName={account.fullName}
-                userBadge="Dieuwrigne"
-                canManageMembers={canManageMembers}
-                canManageFinances={canManageFinances}
-                isDieuwrigne={isDieuwrigne}
-                onLogout={() => void logout('dahira')}
-              >
-                <RolesPage />
-              </AppShell>
-            }
+            path="/reports"
+            element={wrapDahira('Rapports financiers mensuels', <MonthlyReportPage />)}
           />
         )}
         <Route
-          path="/my-space"
-          element={
-            <AppShell
-              mode="dahira"
-              title="Mon espace"
-              subtitle={`${dahira.name} — ${dahira.city}`}
-              userName={account.fullName}
-              userBadge={
-                isDieuwrigne
-                  ? 'Dieuwrigne'
-                  : canManageMembers || canManageFinances
-                    ? 'Délégué'
-                    : 'Membre'
-              }
-              canManageMembers={canManageMembers}
-              canManageFinances={canManageFinances}
-              isDieuwrigne={isDieuwrigne}
-              onLogout={() => void logout('dahira')}
-            >
-              <MySpacePage />
-            </AppShell>
-          }
+          path="/events"
+          element={wrapDahira('Événements', <EventsPage canManageEvents={canManageEvents} />)}
         />
+        {isDieuwrigne && (
+          <Route path="/roles" element={wrapDahira('Rôles de la dahira', <RolesPage />)} />
+        )}
+        {isDieuwrigne && (
+          <Route
+            path="/settings"
+            element={wrapDahira('Paramètres de la dahira', <SettingsPage onSessionChanged={refreshSession} />)}
+          />
+        )}
+        <Route path="/my-space" element={wrapDahira('Mon espace', <MySpacePage />)} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>
     );

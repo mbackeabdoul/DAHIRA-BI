@@ -1,12 +1,25 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Coins, Landmark, Lock, User } from 'lucide-react';
+import {
+  CalendarDays,
+  Coins,
+  CreditCard,
+  FolderKanban,
+  HeartHandshake,
+  Landmark,
+  Lock,
+  User,
+} from 'lucide-react';
 import { ApiError } from '../../../api/httpClient';
 import { useChangePassword } from '../../auth/hooks/useAuthMutations';
 import { MemberCashSummaryCard } from '../../cash/components/MemberCashSummaryCard';
+import { MyEventsTab } from '../../events/MyEventsTab';
+import { MyCardTab } from '../../member-space/components/MyCardTab';
+import { MyCollectionsTab } from '../../member-space/components/MyCollectionsTab';
+import { MyDiayanteTab } from '../../member-space/components/MyDiayanteTab';
 import { MySassSection } from '../../sass/components/MySassSection';
 import { useMyMember } from '../hooks/useMembers';
 
-type MySpaceTab = 'profile' | 'sass' | 'cash';
+type MySpaceTab = 'profile' | 'sass' | 'collections' | 'diayante' | 'events' | 'card' | 'cash';
 
 export function MySpacePage() {
   const baseId = useId();
@@ -53,38 +66,44 @@ export function MySpacePage() {
   const tabs: Array<{ id: MySpaceTab; label: string; icon: typeof User }> = [
     { id: 'profile', label: 'Ma fiche & Sécurité', icon: User },
     { id: 'sass', label: 'Mon Sass mensuel', icon: Coins },
+    { id: 'collections', label: 'Collectes', icon: FolderKanban },
+    { id: 'diayante', label: 'Diayante', icon: HeartHandshake },
+    { id: 'events', label: 'Événements', icon: CalendarDays },
+    { id: 'card', label: 'Ma carte', icon: CreditCard },
     { id: 'cash', label: 'Synthèse caisse', icon: Landmark },
   ];
 
   return (
-    <div className="space-y-6">
-      {/* 3 clean tabs for airy mobile & desktop experience */}
-      <div
-        role="tablist"
-        aria-label="Sections de mon espace"
-        className="bg-white border border-[#E5E2D9] rounded-2xl p-1.5 flex flex-wrap sm:inline-flex gap-1.5"
-      >
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                isActive
-                  ? 'bg-[#14532D] text-white shadow-xs'
-                  : 'text-[#404A3B] hover:bg-[#FAF8F3]'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+    <div className="space-y-6 print:space-y-0">
+      {/* Scrollable clean tabs on mobile & desktop, hidden in print */}
+      <div className="print:hidden overflow-x-auto pb-1">
+        <div
+          role="tablist"
+          aria-label="Sections de mon espace"
+          className="bg-white border border-[#E5E2D9] rounded-2xl p-1.5 inline-flex flex-nowrap gap-1.5 min-w-full sm:min-w-0"
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={`shrink-0 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#14532D] text-white shadow-xs'
+                    : 'text-[#404A3B] hover:bg-[#FAF8F3]'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Tab 1: Ma fiche & Sécurité (default) */}
@@ -218,7 +237,35 @@ export function MySpacePage() {
         </div>
       )}
 
-      {/* Tab 3: Synthèse caisse */}
+      {/* Tab 3: Collectes */}
+      {activeTab === 'collections' && (
+        <div role="tabpanel">
+          <MyCollectionsTab />
+        </div>
+      )}
+
+      {/* Tab 4: Diayante */}
+      {activeTab === 'diayante' && (
+        <div role="tabpanel">
+          <MyDiayanteTab />
+        </div>
+      )}
+
+      {/* Tab 5: Événements */}
+      {activeTab === 'events' && (
+        <div role="tabpanel">
+          <MyEventsTab />
+        </div>
+      )}
+
+      {/* Tab 6: Ma carte */}
+      {activeTab === 'card' && (
+        <div role="tabpanel">
+          <MyCardTab />
+        </div>
+      )}
+
+      {/* Tab 6: Synthèse caisse */}
       {activeTab === 'cash' && (
         <div role="tabpanel">
           <MemberCashSummaryCard />

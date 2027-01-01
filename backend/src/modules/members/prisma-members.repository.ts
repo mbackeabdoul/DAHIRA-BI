@@ -9,7 +9,13 @@ import type {
   MemberTargetRecord,
 } from './members.repository.js';
 
-const MEMBER_INCLUDE = {
+// Explicit select: NEVER loads photoBytes or photoMimeType in member queries
+const MEMBER_SELECT = {
+  id: true,
+  memberNumber: true,
+  joinedAt: true,
+  status: true,
+  photoUpdatedAt: true,
   account: { select: { fullName: true, phone: true, accountType: true } },
   roleAssignments: {
     include: { role: { select: { id: true, name: true, isSystem: true } } },
@@ -21,6 +27,7 @@ function mapMember(m: {
   memberNumber: string;
   joinedAt: Date;
   status: 'active' | 'disabled';
+  photoUpdatedAt: Date | null;
   account: { fullName: string; phone: string; accountType: string };
   roleAssignments: Array<{ role: { id: string; name: string; isSystem: boolean } }>;
 }): MemberDto {
@@ -32,6 +39,8 @@ function mapMember(m: {
     joinedAt: m.joinedAt,
     status: m.status,
     accountType: m.account.accountType === 'dieuwrigne' ? 'dieuwrigne' : 'member',
+    hasPhoto: m.photoUpdatedAt !== null,
+    photoUpdatedAt: m.photoUpdatedAt ? m.photoUpdatedAt.toISOString() : null,
     roles: m.roleAssignments.map((ra) => ({
       id: ra.role.id,
       name: ra.role.name,
@@ -61,7 +70,7 @@ export class PrismaMembersRepository implements MembersRepository {
             }
           : {}),
       },
-      include: MEMBER_INCLUDE,
+      select: MEMBER_SELECT,
       orderBy: [{ createdAt: 'asc' }],
     });
     return members.map(mapMember);
@@ -70,7 +79,7 @@ export class PrismaMembersRepository implements MembersRepository {
   async findByAccountAndDahira(accountId: string, dahiraId: string): Promise<MemberDto | null> {
     const row = await this.prisma.member.findFirst({
       where: { accountId, dahiraId },
-      include: MEMBER_INCLUDE,
+      select: MEMBER_SELECT,
     });
     return row ? mapMember(row) : null;
   }
@@ -78,7 +87,7 @@ export class PrismaMembersRepository implements MembersRepository {
   async findByIdAndDahira(memberId: string, dahiraId: string): Promise<MemberDto | null> {
     const row = await this.prisma.member.findFirst({
       where: { id: memberId, dahiraId },
-      include: MEMBER_INCLUDE,
+      select: MEMBER_SELECT,
     });
     return row ? mapMember(row) : null;
   }
@@ -89,7 +98,10 @@ export class PrismaMembersRepository implements MembersRepository {
   ): Promise<MemberTargetRecord | null> {
     const row = await this.prisma.member.findFirst({
       where: { id: memberId, dahiraId },
-      include: { account: { select: { id: true, phone: true, accountType: true } } },
+      select: {
+        id: true,
+        account: { select: { id: true, phone: true, accountType: true } },
+      },
     });
     if (!row) return null;
     return {
@@ -160,7 +172,7 @@ export class PrismaMembersRepository implements MembersRepository {
               joinedAt: input.joinedAt,
               status: 'active',
             },
-            include: MEMBER_INCLUDE,
+            select: MEMBER_SELECT,
           });
         });
 
@@ -252,7 +264,7 @@ export class PrismaMembersRepository implements MembersRepository {
                   joinedAt: row.joinedAt,
                   status: 'active',
                 },
-                include: MEMBER_INCLUDE,
+                select: MEMBER_SELECT,
               });
 
               created.push({
@@ -298,7 +310,7 @@ export class PrismaMembersRepository implements MembersRepository {
         return tx.member.update({
           where: { id: input.memberId },
           data: { ...(input.joinedAt ? { joinedAt: input.joinedAt } : {}) },
-          include: MEMBER_INCLUDE,
+          select: MEMBER_SELECT,
         });
       });
       return mapMember(updated);
@@ -329,7 +341,7 @@ export class PrismaMembersRepository implements MembersRepository {
       return tx.member.update({
         where: { id: input.memberId },
         data: { status: input.status },
-        include: MEMBER_INCLUDE,
+        select: MEMBER_SELECT,
       });
     });
     return mapMember(updated);

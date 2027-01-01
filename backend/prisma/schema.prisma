@@ -30,9 +30,37 @@ enum CashEntryDirection {
 
 enum CashEntryType {
   sass_monthly
+  collection
+  diayante
   manual_in
   expense
   reversal
+}
+
+enum CollectionScope {
+  all_active
+  selected
+}
+
+enum CollectionStatus {
+  open
+  closed
+}
+
+enum CollectionPaymentStatus {
+  active
+  cancelled
+}
+
+enum DiayanteCampaignStatus {
+  open
+  closed
+}
+
+enum DiayanteStatus {
+  pending
+  confirmed
+  cancelled
 }
 
 enum ExpenseCategory {
@@ -50,23 +78,70 @@ enum SassPaymentStatus {
   cancelled
 }
 
+enum EventType {
+  reunion
+  gamou
+  magal
+  ziar
+  xassida
+  autre
+}
+
+enum EventStatus {
+  scheduled
+  cancelled
+}
+
+enum EventRsvpStatus {
+  going
+  not_going
+  maybe
+}
+
+enum EventAttendanceStatus {
+  present
+  absent
+  excused
+}
+
+enum ActivityCategory {
+  members
+  roles
+  finances
+  events
+  settings
+}
+
 model Dahira {
-  id                    String                  @id @default(uuid())
-  name                  String
-  city                  String
-  status                DahiraStatus            @default(active)
-  createdAt             DateTime                @default(now()) @map("created_at")
-  updatedAt             DateTime                @updatedAt @map("updated_at")
-  accounts              Account[]
-  members               Member[]
-  roles                 Role[]
-  statusEvents          DahiraStatusEvent[]
-  sassConfig            SassConfig?
-  sassMonthlyRates      SassMonthlyRate[]
-  cashEntries           CashEntry[]
-  sassPayments          SassPayment[]
+  id                     String                  @id @default(uuid())
+  name                   String
+  city                   String
+  address                String?
+  description            String?
+  logoBytes              Bytes?                  @map("logo_bytes")
+  logoMimeType           String?                 @map("logo_mime_type")
+  logoUpdatedAt          DateTime?               @map("logo_updated_at")
+  status                 DahiraStatus            @default(active)
+  createdAt              DateTime                @default(now()) @map("created_at")
+  updatedAt              DateTime                @updatedAt @map("updated_at")
+  accounts               Account[]
+  members                Member[]
+  roles                  Role[]
+  statusEvents           DahiraStatusEvent[]
+  sassConfig             SassConfig?
+  sassMonthlyRates       SassMonthlyRate[]
+  cashEntries            CashEntry[]
+  sassPayments           SassPayment[]
   sassPaymentAllocations SassPaymentAllocation[]
-  sassExemptions        SassExemption[]
+  sassExemptions         SassExemption[]
+  collections            Collection[]
+  collectionParticipants CollectionParticipant[]
+  collectionPayments     CollectionPayment[]
+  diayanteCampaigns      DiayanteCampaign[]
+  diayanteDonations      DiayanteDonation[]
+  events                 Event[]
+  eventParticipants      EventParticipant[]
+  activityLogs           ActivityLog[]
 
   @@map("dahiras")
 }
@@ -89,29 +164,49 @@ model Account {
   roleAssignments      RoleAssignment[]    @relation("RoleAssignmentActor")
   sassRatesCreated     SassMonthlyRate[]   @relation("SassRateCreator")
   cashEntriesCreated   CashEntry[]         @relation("CashEntryCreator")
-  sassPaymentsCreated  SassPayment[]       @relation("SassPaymentCreator")
-  sassPaymentsCancelled SassPayment[]      @relation("SassPaymentCanceller")
-  sassExemptionsCreated SassExemption[]    @relation("SassExemptionCreator")
+  sassPaymentsCreated          SassPayment[]       @relation("SassPaymentCreator")
+  sassPaymentsCancelled        SassPayment[]       @relation("SassPaymentCanceller")
+  sassExemptionsCreated        SassExemption[]     @relation("SassExemptionCreator")
+  collectionsCreated           Collection[]        @relation("CollectionCreator")
+  collectionsClosed            Collection[]        @relation("CollectionCloser")
+  collectionPaymentsCreated    CollectionPayment[] @relation("CollectionPaymentCreator")
+  collectionPaymentsCancelled  CollectionPayment[] @relation("CollectionPaymentCanceller")
+  diayanteCampaignsCreated     DiayanteCampaign[]  @relation("DiayanteCampaignCreator")
+  diayanteCampaignsClosed      DiayanteCampaign[]  @relation("DiayanteCampaignCloser")
+  diayanteDonationsCreated     DiayanteDonation[]  @relation("DiayanteDonationCreator")
+  diayanteDonationsConfirmed   DiayanteDonation[]  @relation("DiayanteDonationConfirmer")
+  diayanteDonationsCancelled   DiayanteDonation[]  @relation("DiayanteDonationCanceller")
+  eventsCreated                Event[]             @relation("EventCreator")
+  eventsCancelled              Event[]             @relation("EventCanceller")
+  eventAttendancesMarked       EventParticipant[]  @relation("EventAttendanceMarker")
+  activityLogs                 ActivityLog[]       @relation("ActivityLogActor")
 
   @@index([dahiraId])
   @@map("accounts")
 }
 
 model Member {
-  id                     String                  @id @default(uuid())
-  dahiraId               String                  @map("dahira_id")
-  accountId              String                  @unique @map("account_id")
-  memberNumber           String                  @map("member_number")
-  joinedAt               DateTime                @default(now()) @map("joined_at")
-  status                 MemberStatus            @default(active)
-  createdAt              DateTime                @default(now()) @map("created_at")
-  updatedAt              DateTime                @updatedAt @map("updated_at")
-  dahira                 Dahira                  @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
-  account                Account                 @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  roleAssignments        RoleAssignment[]
-  sassPayments           SassPayment[]
-  sassPaymentAllocations SassPaymentAllocation[]
-  sassExemptions         SassExemption[]
+  id                       String                  @id @default(uuid())
+  dahiraId                 String                  @map("dahira_id")
+  accountId                String                  @unique @map("account_id")
+  memberNumber             String                  @map("member_number")
+  joinedAt                 DateTime                @default(now()) @map("joined_at")
+  status                   MemberStatus            @default(active)
+  photoBytes               Bytes?                  @map("photo_bytes")
+  photoMimeType            String?                 @map("photo_mime_type")
+  photoUpdatedAt           DateTime?               @map("photo_updated_at")
+  createdAt                DateTime                @default(now()) @map("created_at")
+  updatedAt                DateTime                @updatedAt @map("updated_at")
+  dahira                   Dahira                  @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  account                  Account                 @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  roleAssignments          RoleAssignment[]
+  sassPayments             SassPayment[]
+  sassPaymentAllocations   SassPaymentAllocation[]
+  sassExemptions           SassExemption[]
+  collectionParticipations CollectionParticipant[]
+  collectionPayments       CollectionPayment[]
+  diayanteDonations        DiayanteDonation[]
+  eventParticipations      EventParticipant[]
 
   @@unique([dahiraId, memberNumber])
   @@index([dahiraId, status])
@@ -263,11 +358,13 @@ model CashEntry {
   cancellationReason String?            @map("cancellation_reason")
   createdAt          DateTime           @default(now()) @map("created_at")
 
-  dahira      Dahira       @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
-  createdBy   Account      @relation("CashEntryCreator", fields: [createdByAccountId], references: [id])
-  reversalOf  CashEntry?   @relation("CashEntryReversal", fields: [reversalOfEntryId], references: [id])
-  reversedBy  CashEntry?   @relation("CashEntryReversal")
-  sassPayment SassPayment?
+  dahira            Dahira             @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  createdBy         Account            @relation("CashEntryCreator", fields: [createdByAccountId], references: [id])
+  reversalOf        CashEntry?         @relation("CashEntryReversal", fields: [reversalOfEntryId], references: [id])
+  reversedBy        CashEntry?         @relation("CashEntryReversal")
+  sassPayment       SassPayment?
+  collectionPayment CollectionPayment?
+  diayanteDonation  DiayanteDonation?
 
   @@unique([dahiraId, receiptReference])
   @@index([dahiraId, occurredAt])
@@ -338,4 +435,204 @@ model SassExemption {
   @@unique([dahiraId, memberId, month])
   @@index([dahiraId, month])
   @@map("sass_exemptions")
+}
+
+model Collection {
+  id                 String                  @id @default(uuid())
+  dahiraId           String                  @map("dahira_id")
+  eventId            String?                 @map("event_id")
+  name               String
+  description        String?
+  targetAmount       Int?                    @map("target_amount")
+  amountPerMember    Int?                    @map("amount_per_member")
+  dueDate            DateTime?               @map("due_date")
+  isMandatory        Boolean                 @default(false) @map("is_mandatory")
+  scope              CollectionScope         @default(all_active)
+  status             CollectionStatus        @default(open)
+  closedAt           DateTime?               @map("closed_at")
+  closedByAccountId  String?                 @map("closed_by_account_id")
+  createdByAccountId String                  @map("created_by_account_id")
+  createdAt          DateTime                @default(now()) @map("created_at")
+
+  dahira       Dahira                  @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  event        Event?                  @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdBy    Account                 @relation("CollectionCreator", fields: [createdByAccountId], references: [id])
+  closedBy     Account?                @relation("CollectionCloser", fields: [closedByAccountId], references: [id])
+  participants CollectionParticipant[]
+  payments     CollectionPayment[]
+
+  @@index([dahiraId, status, createdAt])
+  @@index([dahiraId, eventId])
+  @@map("collections")
+}
+
+model CollectionParticipant {
+  collectionId String   @map("collection_id")
+  memberId     String   @map("member_id")
+  dahiraId     String   @map("dahira_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  member     Member     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  dahira     Dahira     @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, memberId])
+  @@index([dahiraId, memberId])
+  @@map("collection_participants")
+}
+
+model CollectionPayment {
+  id                   String                  @id @default(uuid())
+  dahiraId             String                  @map("dahira_id")
+  collectionId         String                  @map("collection_id")
+  memberId             String                  @map("member_id")
+  cashEntryId          String                  @unique @map("cash_entry_id")
+  amount               Int
+  receiptReference     String                  @map("receipt_reference")
+  paidAt               DateTime                @map("paid_at")
+  status               CollectionPaymentStatus @default(active)
+  cancelledAt          DateTime?               @map("cancelled_at")
+  cancelledByAccountId String?                 @map("cancelled_by_account_id")
+  cancellationReason   String?                 @map("cancellation_reason")
+  createdByAccountId   String                  @map("created_by_account_id")
+  createdAt            DateTime                @default(now()) @map("created_at")
+
+  dahira      Dahira     @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  collection  Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  member      Member     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  cashEntry   CashEntry  @relation(fields: [cashEntryId], references: [id])
+  createdBy   Account    @relation("CollectionPaymentCreator", fields: [createdByAccountId], references: [id])
+  cancelledBy Account?   @relation("CollectionPaymentCanceller", fields: [cancelledByAccountId], references: [id])
+
+  @@index([dahiraId, collectionId, status])
+  @@index([dahiraId, memberId, status])
+  @@map("collection_payments")
+}
+
+model DiayanteCampaign {
+  id                 String                 @id @default(uuid())
+  dahiraId           String                 @map("dahira_id")
+  name               String
+  description        String?
+  targetAmount       Int?                   @map("target_amount")
+  status             DiayanteCampaignStatus @default(open)
+  closedAt           DateTime?              @map("closed_at")
+  closedByAccountId  String?                @map("closed_by_account_id")
+  createdByAccountId String                 @map("created_by_account_id")
+  createdAt          DateTime               @default(now()) @map("created_at")
+
+  dahira    Dahira             @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  createdBy Account            @relation("DiayanteCampaignCreator", fields: [createdByAccountId], references: [id])
+  closedBy  Account?           @relation("DiayanteCampaignCloser", fields: [closedByAccountId], references: [id])
+  donations DiayanteDonation[]
+
+  @@index([dahiraId, status, createdAt])
+  @@map("diayante_campaigns")
+}
+
+model DiayanteDonation {
+  id                   String            @id @default(uuid())
+  dahiraId             String            @map("dahira_id")
+  campaignId           String?           @map("campaign_id")
+  causeLabel           String            @map("cause_label")
+  memberId             String            @map("member_id")
+  amount               Int
+  status               DiayanteStatus    @default(pending)
+  cashEntryId          String?           @unique @map("cash_entry_id")
+  receiptReference     String?           @map("receipt_reference")
+  declaredAt           DateTime          @default(now()) @map("declared_at")
+  confirmedAt          DateTime?         @map("confirmed_at")
+  confirmedByAccountId String?           @map("confirmed_by_account_id")
+  cancelledAt          DateTime?         @map("cancelled_at")
+  cancelledByAccountId String?           @map("cancelled_by_account_id")
+  cancellationReason   String?           @map("cancellation_reason")
+  createdByAccountId   String            @map("created_by_account_id")
+  createdAt            DateTime          @default(now()) @map("created_at")
+
+  dahira      Dahira            @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  campaign    DiayanteCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  member      Member            @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  cashEntry   CashEntry?        @relation(fields: [cashEntryId], references: [id])
+  createdBy   Account           @relation("DiayanteDonationCreator", fields: [createdByAccountId], references: [id])
+  confirmedBy Account?          @relation("DiayanteDonationConfirmer", fields: [confirmedByAccountId], references: [id])
+  cancelledBy Account?          @relation("DiayanteDonationCanceller", fields: [cancelledByAccountId], references: [id])
+
+  @@index([dahiraId, status, declaredAt])
+  @@index([dahiraId, memberId, status])
+  @@index([dahiraId, campaignId, status])
+  @@map("diayante_donations")
+}
+
+model Event {
+  id                   String      @id @default(uuid())
+  dahiraId             String      @map("dahira_id")
+  title                String
+  type                 EventType
+  startsAt             DateTime    @map("starts_at")
+  endsAt               DateTime?   @map("ends_at")
+  location             String?
+  description          String?
+  status               EventStatus @default(scheduled)
+  cancelledAt          DateTime?   @map("cancelled_at")
+  cancelledByAccountId String?     @map("cancelled_by_account_id")
+  cancellationReason   String?     @map("cancellation_reason")
+  createdByAccountId   String      @map("created_by_account_id")
+  createdAt            DateTime    @default(now()) @map("created_at")
+  updatedAt            DateTime    @updatedAt @map("updated_at")
+
+  dahira       Dahira             @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  createdBy    Account            @relation("EventCreator", fields: [createdByAccountId], references: [id])
+  cancelledBy  Account?           @relation("EventCanceller", fields: [cancelledByAccountId], references: [id])
+  participants EventParticipant[]
+  collections  Collection[]
+
+  @@index([dahiraId, startsAt])
+  @@index([dahiraId, status, startsAt])
+  @@index([dahiraId, type, startsAt])
+  @@map("events")
+}
+
+model EventParticipant {
+  id                          String                 @id @default(uuid())
+  dahiraId                    String                 @map("dahira_id")
+  eventId                     String                 @map("event_id")
+  memberId                    String                 @map("member_id")
+  rsvpStatus                  EventRsvpStatus?       @map("rsvp_status")
+  rsvpUpdatedAt               DateTime?              @map("rsvp_updated_at")
+  attendanceStatus            EventAttendanceStatus? @map("attendance_status")
+  attendanceMarkedAt          DateTime?              @map("attendance_marked_at")
+  attendanceMarkedByAccountId String?                @map("attendance_marked_by_account_id")
+  createdAt                   DateTime               @default(now()) @map("created_at")
+  updatedAt                   DateTime               @updatedAt @map("updated_at")
+
+  dahira             Dahira   @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  event              Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member             Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  attendanceMarkedBy Account? @relation("EventAttendanceMarker", fields: [attendanceMarkedByAccountId], references: [id])
+
+  @@unique([eventId, memberId])
+  @@index([dahiraId, eventId])
+  @@index([dahiraId, memberId])
+  @@map("event_participants")
+}
+
+model ActivityLog {
+  id             String           @id @default(uuid())
+  dahiraId       String           @map("dahira_id")
+  actorAccountId String           @map("actor_account_id")
+  category       ActivityCategory
+  action         String
+  summary        String
+  targetType     String?          @map("target_type")
+  targetId       String?          @map("target_id")
+  metadata       Json?
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  dahira Dahira  @relation(fields: [dahiraId], references: [id], onDelete: Cascade)
+  actor  Account @relation("ActivityLogActor", fields: [actorAccountId], references: [id])
+
+  @@index([dahiraId, createdAt])
+  @@index([dahiraId, category, createdAt])
+  @@index([dahiraId, actorAccountId, createdAt])
+  @@map("activity_logs")
 }

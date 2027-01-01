@@ -24,6 +24,10 @@ export function CashCancelModal({
   const [localError, setLocalError] = useState<string | null>(null);
 
   const isLinkedToSass = entry.sassPaymentId !== null || entry.entryType === 'sass_monthly';
+  const isLinkedToCollection =
+    Boolean(entry.collectionPaymentId) || entry.entryType === 'collection';
+  const isLinkedToDiayante =
+    Boolean(entry.diayanteDonationId) || entry.entryType === 'diayante';
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -84,6 +88,27 @@ export function CashCancelModal({
                 <strong>Attention — écriture liée à un paiement Sass :</strong> l’annulation de
                 cette écriture annulera automatiquement le paiement Sass associé et déclenchera le
                 recalcul immédiat des échéances et du statut mensuel du membre.
+              </p>
+            </div>
+          )}
+
+          {isLinkedToCollection && (
+            <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <p>
+                <strong>Attention — écriture liée à un paiement de collecte :</strong> l’annulation
+                annulera automatiquement le paiement de collecte associé et recalculera la
+                progression de la collecte.
+              </p>
+            </div>
+          )}
+
+          {isLinkedToDiayante && (
+            <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <p>
+                <strong>Attention — écriture liée à un Diayante :</strong> l’annulation annulera
+                automatiquement le don Diayante associé et recalculera les totaux.
               </p>
             </div>
           )}

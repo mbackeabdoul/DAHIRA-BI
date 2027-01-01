@@ -2,7 +2,23 @@ import { DomainError } from './access-control.js';
 import { assertValidFcfaAmount } from './money.js';
 
 export type CashEntryDirection = 'in' | 'out';
-export type CashEntryType = 'sass_monthly' | 'manual_in' | 'expense' | 'reversal';
+
+export const CASH_ENTRY_TYPES = [
+  'sass_monthly',
+  'collection',
+  'diayante',
+  'manual_in',
+  'expense',
+  'reversal',
+] as const;
+
+export type CashEntryType = (typeof CASH_ENTRY_TYPES)[number];
+
+const CASH_ENTRY_TYPE_SET = new Set<string>(CASH_ENTRY_TYPES);
+
+export function isCashEntryType(value: unknown): value is CashEntryType {
+  return typeof value === 'string' && CASH_ENTRY_TYPE_SET.has(value);
+}
 
 export const EXPENSE_CATEGORIES = [
   'utilities',
@@ -48,6 +64,8 @@ export function computeCashBalance(
 
 export interface ActiveCashTotals {
   sassMonthlyIn: number;
+  collectionIn: number;
+  diayanteIn: number;
   manualIn: number;
   totalIn: number;
   expensesOut: number;
@@ -63,6 +81,8 @@ export function computeActiveCashTotals(
   }[],
 ): ActiveCashTotals {
   let sassMonthlyIn = 0;
+  let collectionIn = 0;
+  let diayanteIn = 0;
   let manualIn = 0;
   let expensesOut = 0;
 
@@ -72,6 +92,10 @@ export function computeActiveCashTotals(
     }
     if (entry.entryType === 'sass_monthly') {
       sassMonthlyIn += entry.amount;
+    } else if (entry.entryType === 'collection') {
+      collectionIn += entry.amount;
+    } else if (entry.entryType === 'diayante') {
+      diayanteIn += entry.amount;
     } else if (entry.entryType === 'manual_in') {
       manualIn += entry.amount;
     } else if (entry.entryType === 'expense') {
@@ -79,9 +103,11 @@ export function computeActiveCashTotals(
     }
   }
 
-  const totalIn = sassMonthlyIn + manualIn;
+  const totalIn = sassMonthlyIn + collectionIn + diayanteIn + manualIn;
   return {
     sassMonthlyIn,
+    collectionIn,
+    diayanteIn,
     manualIn,
     totalIn,
     expensesOut,

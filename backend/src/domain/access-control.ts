@@ -21,6 +21,16 @@ export type ErrorCode =
   | 'SASS_NOT_CONFIGURED'
   | 'INVALID_CSV'
   | 'NO_VALID_ROWS'
+  | 'COLLECTION_CLOSED'
+  | 'COLLECTION_ALREADY_CLOSED'
+  | 'MEMBER_NOT_IN_COLLECTION'
+  | 'CAMPAIGN_CLOSED'
+  | 'CAMPAIGN_ALREADY_CLOSED'
+  | 'ALREADY_CONFIRMED'
+  | 'EVENT_CANCELLED'
+  | 'EVENT_ALREADY_CANCELLED'
+  | 'INVALID_IMAGE'
+  | 'IMAGE_TOO_LARGE'
   | 'RATE_LIMITED'
   | 'INTERNAL_ERROR';
 
@@ -152,6 +162,24 @@ export function assertCanReadMemberSass(
   );
 }
 
+export function assertCanReadMemberCard(
+  actorMemberId: string | null,
+  targetMemberId: string,
+  effectivePermissions: readonly PermissionId[],
+): void {
+  if (actorMemberId && actorMemberId === targetMemberId) {
+    return;
+  }
+  if (effectivePermissions.includes('members:manage')) {
+    return;
+  }
+  throw new DomainError(
+    403,
+    'FORBIDDEN',
+    'Vous ne pouvez consulter que votre propre carte de membre.',
+  );
+}
+
 export function assertCanUpdateMember(
   actorAccountType: AccountRoleType,
   targetAccountType: AccountRoleType,
@@ -196,4 +224,35 @@ export function assertCanManageRoles(actorAccountType: AccountRoleType): void {
       'Seul le Dieuwrigne peut gérer les rôles.',
     );
   }
+}
+
+export function assertIsDieuwrigne(actorAccountType: AccountRoleType): void {
+  if (actorAccountType !== 'dieuwrigne') {
+    throw new DomainError(
+      403,
+      'FORBIDDEN',
+      'Cette action est réservée exclusivement au Dieuwrigne.',
+    );
+  }
+}
+
+export function assertCanAccessDashboard(
+  accountType: AccountRoleType,
+  effectivePermissions: readonly PermissionId[],
+): void {
+  if (accountType === 'super_admin') {
+    throw new DomainError(
+      403,
+      'FORBIDDEN',
+      'Accès refusé au tableau de bord de la dahira.',
+    );
+  }
+  if (accountType === 'dieuwrigne' || effectivePermissions.length > 0) {
+    return;
+  }
+  throw new DomainError(
+    403,
+    'FORBIDDEN',
+    'Accès au tableau de bord réservé aux responsables de la dahira.',
+  );
 }

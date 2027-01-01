@@ -6,6 +6,8 @@ export interface MemberDto {
   joinedAt: Date;
   status: 'active' | 'disabled';
   accountType: 'dieuwrigne' | 'member';
+  hasPhoto?: boolean;
+  photoUpdatedAt?: string | null;
   roles: Array<{ id: string; name: string; isSystem: boolean }>;
 }
 
