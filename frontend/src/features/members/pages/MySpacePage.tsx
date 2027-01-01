@@ -71,7 +71,7 @@ export function MySpacePage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-0">
       {/* Scrollable clean tabs on mobile & desktop, hidden in print */}
       <div className="print:hidden overflow-x-auto pb-1">
         <div

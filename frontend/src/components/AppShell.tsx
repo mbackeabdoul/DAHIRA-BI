@@ -68,7 +68,7 @@ export function AppShell({
         ];
 
   return (
-    <div className="min-h-screen md:h-screen md:overflow-hidden print:h-auto print:overflow-visible bg-[#FAF8F3] print:bg-white flex flex-col md:flex-row">
+    <div className="min-h-screen md:h-screen md:overflow-hidden print:min-h-0 print:h-auto print:block print:overflow-visible bg-[#FAF8F3] print:bg-white flex flex-col md:flex-row">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 md:h-screen md:flex-col bg-[#14532D] text-white shrink-0 islamic-pattern overflow-y-auto print:hidden">
         <div className="px-5 py-5 border-b border-white/10 flex items-center gap-3">
@@ -120,7 +120,7 @@ export function AppShell({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden print:h-auto print:overflow-visible">
+      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden print:h-auto print:min-h-0 print:block print:overflow-visible">
         {/* Desktop Top Navbar / Mobile Header */}
         <header className="print:hidden shrink-0 bg-[#14532D] md:bg-white text-white md:text-[#181D16] border-b border-[#E5E2D9] px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
           <div className="min-w-0">
@@ -148,8 +148,8 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 md:overflow-y-auto print:overflow-visible">
-          <div className="p-4 md:p-8 pb-24 md:pb-8 print:p-0 max-w-6xl w-full mx-auto print:max-w-none">
+        <main className="flex-1 md:overflow-y-auto print:block print:overflow-visible">
+          <div className="p-4 md:p-8 pb-24 md:pb-8 print:p-0 print:m-0 max-w-6xl w-full mx-auto print:max-w-none">
             {children}
           </div>
         </main>

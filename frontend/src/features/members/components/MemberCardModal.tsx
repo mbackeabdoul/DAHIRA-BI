@@ -28,12 +28,12 @@ export function MemberCardModal({ memberId, memberName, onClose }: MemberCardMod
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 print:static print:bg-transparent print:p-0"
+      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 print:static print:block print:bg-transparent print:p-0 print:m-0"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
     >
-      <div className="w-full max-w-lg bg-white border border-[#E5E2D9] rounded-2xl overflow-hidden shadow-xl print:border-0 print:shadow-none print:rounded-none">
+      <div className="w-full max-w-lg bg-white border border-[#E5E2D9] rounded-2xl overflow-hidden shadow-xl print:max-w-none print:border-0 print:shadow-none print:rounded-none print:bg-transparent">
         <div className="print:hidden bg-[#14532D] px-6 py-4 text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <CreditCard className="w-5 h-5 text-[#C9A227] shrink-0" />
@@ -51,7 +51,7 @@ export function MemberCardModal({ memberId, memberName, onClose }: MemberCardMod
           </button>
         </div>
 
-        <div className="p-6 space-y-5 print:p-0">
+        <div className="p-6 space-y-5 print:p-0 print:space-y-0">
           {cardQuery.isLoading ? (
             <p className="text-center text-sm text-[#707A6A] py-8">
               Chargement de la carte de membre…

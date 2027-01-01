@@ -46,7 +46,7 @@ export function MonthlyReportPage({ initialMonth }: MonthlyReportPageProps) {
     : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-0">
       {/* Barre d'outils masquée à l'impression */}
       <div className="print:hidden bg-white border border-[#E5E2D9] rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="flex flex-col sm:flex-row sm:items-end gap-3">

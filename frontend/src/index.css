@@ -29,7 +29,7 @@ h1, h2, h3, .font-display {
 @media print {
   @page {
     size: A4;
-    margin: 12mm;
+    margin: 10mm;
   }
 
   * {
@@ -37,11 +37,21 @@ h1, h2, h3, .font-display {
     print-color-adjust: exact;
   }
 
-  body {
-    background-color: #ffffff;
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background-color: #ffffff !important;
+    overflow: visible !important;
   }
 
   .member-card-print-area {
+    width: 108mm !important;
+    max-width: 108mm !important;
+    margin: 0 auto !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }

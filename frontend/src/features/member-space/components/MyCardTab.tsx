@@ -39,7 +39,7 @@ export function MyCardTab() {
   }
 
   return (
-    <div className="bg-white border border-[#E5E2D9] rounded-2xl p-6 space-y-5 print:border-0 print:p-0 print:bg-transparent">
+    <div className="bg-white border border-[#E5E2D9] rounded-2xl p-6 space-y-5 print:border-0 print:p-0 print:space-y-0 print:bg-transparent">
       <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold text-[#181D16]">Ma carte de membre</h2>
